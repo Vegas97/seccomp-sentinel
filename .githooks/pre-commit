@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Pre-commit hook: runs clippy, fmt, and markdown lint before allowing commit.
+# Installed automatically by scripts/setup.sh via core.hooksPath.
+
+set -euo pipefail
+
+echo "Running pre-commit checks (clippy + fmt)..."
+cargo clippy --all-targets -- -D warnings
+cargo fmt --check
+
+# Markdown lint (requires: cargo install rumdl)
+if command -v rumdl &>/dev/null; then
+  echo "Running markdown lint (rumdl)..."
+  rumdl check README.md
+else
+  echo "Skipping markdown lint (rumdl not installed — run: cargo install rumdl)"
+fi
+
+echo "Pre-commit checks passed."

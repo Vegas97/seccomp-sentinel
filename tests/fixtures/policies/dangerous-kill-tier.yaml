@@ -1,0 +1,48 @@
+# Generic KILL tier — 17 dangerous syscalls routed through this sentinel's
+# USER_NOTIF path and unconditionally killed by the generic handler.
+#
+# This mirrors what a typical consuming policy generator emits: every dangerous syscall
+# gets a no-match rule so collect_syscall_numbers() puts it in the BPF router
+# (USER_NOTIF, not SECCOMP_RET_ALLOW). The rule's action is advisory only —
+# handlers::dangerous unconditionally returns Action::Kill regardless.
+#
+# `mknod` is x86_64-only as a distinct syscall; on aarch64 the libc mknod()
+# wrapper invokes mknodat, so syscall_name_to_number maps "mknod" -> mknodat
+# there and the de-dup in collect_syscall_numbers collapses the pair.
+version: "1"
+default_action: allow
+rules:
+  - syscall: memfd_create
+    action: kill
+  - syscall: io_uring_setup
+    action: kill
+  - syscall: io_uring_enter
+    action: kill
+  - syscall: io_uring_register
+    action: kill
+  - syscall: personality
+    action: kill
+  - syscall: mknod
+    action: kill
+  - syscall: mknodat
+    action: kill
+  - syscall: pivot_root
+    action: kill
+  - syscall: chroot
+    action: kill
+  - syscall: userfaultfd
+    action: kill
+  - syscall: bpf
+    action: kill
+  - syscall: process_vm_readv
+    action: kill
+  - syscall: process_vm_writev
+    action: kill
+  - syscall: perf_event_open
+    action: kill
+  - syscall: keyctl
+    action: kill
+  - syscall: kexec_load
+    action: kill
+  - syscall: kexec_file_load
+    action: kill

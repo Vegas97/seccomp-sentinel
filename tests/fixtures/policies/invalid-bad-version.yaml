@@ -1,0 +1,4 @@
+# Invalid policy — unsupported version
+version: "99"
+default_action: deny
+rules: []

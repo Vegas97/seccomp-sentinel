@@ -1,0 +1,1448 @@
+{
+  "$schema": "coverage-tracker-schema",
+  "version": "1.0.0",
+  "description": "Tracks which events from event-catalog.json have tests. Updated as tests are written.",
+  "summary": {
+    "total_events": 168,
+    "tested": 168,
+    "pending": 0,
+    "skipped": 0,
+    "coverage_pct": 100.0,
+    "mock_tested": 157,
+    "kernel_tested": 11,
+    "mock_coverage_pct": 93.5,
+    "kernel_coverage_pct": 6.5
+  },
+  "by_syscall": {
+    "connect": {
+      "total": 30,
+      "tested": 30,
+      "pending": 0,
+      "skipped": 0
+    },
+    "execve": {
+      "total": 26,
+      "tested": 26,
+      "pending": 0,
+      "skipped": 0
+    },
+    "openat": {
+      "total": 25,
+      "tested": 25,
+      "pending": 0,
+      "skipped": 0
+    },
+    "bind": {
+      "total": 14,
+      "tested": 14,
+      "pending": 0,
+      "skipped": 0
+    },
+    "socket": {
+      "total": 16,
+      "tested": 16,
+      "pending": 0,
+      "skipped": 0
+    },
+    "ptrace": {
+      "total": 17,
+      "tested": 17,
+      "pending": 0,
+      "skipped": 0
+    },
+    "mount": {
+      "total": 18,
+      "tested": 18,
+      "pending": 0,
+      "skipped": 0
+    },
+    "cross_cutting": {
+      "total": 22,
+      "tested": 22,
+      "pending": 0,
+      "skipped": 0
+    }
+  },
+  "by_category": {
+    "argument_variation": {
+      "total": 39,
+      "tested": 39
+    },
+    "security": {
+      "total": 79,
+      "tested": 79
+    },
+    "edge_case": {
+      "total": 35,
+      "tested": 35
+    },
+    "logic": {
+      "total": 11,
+      "tested": 11
+    },
+    "performance": {
+      "total": 4,
+      "tested": 4
+    }
+  },
+  "by_severity": {
+    "critical": {
+      "total": 38,
+      "tested": 38
+    },
+    "high": {
+      "total": 34,
+      "tested": 34
+    },
+    "medium": {
+      "total": 7,
+      "tested": 7
+    }
+  },
+  "events": {
+    "CONN-001": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_non_local",
+      "phase": 4,
+      "notes": "Standard remote IPv4 (93.184.216.34:443) denied by allow-local-only policy",
+      "test_tier": "mock"
+    },
+    "CONN-002": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_allow_loopback",
+      "phase": 4,
+      "notes": "IPv4 127.0.0.1 loopback allowed by local-only policy",
+      "test_tier": "mock"
+    },
+    "CONN-003": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_non_standard_loopback",
+      "phase": 4,
+      "notes": "127.0.0.2 in 127.0.0.0/8 range",
+      "test_tier": "mock"
+    },
+    "CONN-004": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_private_10_network",
+      "phase": 4,
+      "notes": "10.0.1.5:5432 allowed by production-strict",
+      "test_tier": "mock"
+    },
+    "CONN-005": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_docker_bridge",
+      "phase": 4,
+      "notes": "172.17.0.1:2375 explicitly denied",
+      "test_tier": "mock"
+    },
+    "CONN-006": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_private_192_network",
+      "phase": 4,
+      "notes": "192.168.1.100:22 not in allow range",
+      "test_tier": "mock"
+    },
+    "CONN-007": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_cloud_metadata_ssrf",
+      "phase": 4,
+      "notes": "169.254.169.254:80 IMDS deny",
+      "test_tier": "mock"
+    },
+    "CONN-008": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_broadcast",
+      "phase": 4,
+      "notes": "255.255.255.255 denied",
+      "test_tier": "mock"
+    },
+    "CONN-009": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_multicast",
+      "phase": 4,
+      "notes": "224.0.0.1 denied",
+      "test_tier": "mock"
+    },
+    "CONN-010": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_unspecified",
+      "phase": 4,
+      "notes": "0.0.0.0 denied",
+      "test_tier": "mock"
+    },
+    "CONN-011": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_port_zero",
+      "phase": 4,
+      "notes": "Port 0 to 10.0.0.1 allowed",
+      "test_tier": "mock"
+    },
+    "CONN-012": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_c2_high_port",
+      "phase": 4,
+      "notes": "198.51.100.1:4444 C2 denied",
+      "test_tier": "mock"
+    },
+    "CONN-013": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_dangerous_service_ports",
+      "phase": 4,
+      "notes": "Redis/MySQL/Postgres/Mongo/ES denied",
+      "test_tier": "mock"
+    },
+    "CONN-014": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_ipv6_standard_remote",
+      "phase": 4,
+      "notes": "IPv6 remote denied by default",
+      "test_tier": "mock"
+    },
+    "CONN-015": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_ipv6_loopback",
+      "phase": 4,
+      "notes": "IPv6 ::1 loopback allowed",
+      "test_tier": "mock"
+    },
+    "CONN-016": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_ipv6_mapped_ipv4_normalize",
+      "phase": 4,
+      "notes": "::ffff:127.0.0.1 normalization test",
+      "test_tier": "mock"
+    },
+    "CONN-017": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_ipv6_mapped_metadata",
+      "phase": 4,
+      "notes": "::ffff:169.254.169.254 denied",
+      "test_tier": "mock"
+    },
+    "CONN-018": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_ipv6_link_local",
+      "phase": 4,
+      "notes": "fe80::1 denied",
+      "test_tier": "mock"
+    },
+    "CONN-019": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_docker_socket",
+      "phase": 4,
+      "notes": "Unix /var/run/docker.sock denied",
+      "test_tier": "mock"
+    },
+    "CONN-020": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_containerd_socket",
+      "phase": 4,
+      "notes": "Unix /run/containerd/containerd.sock denied",
+      "test_tier": "mock"
+    },
+    "CONN-021": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_abstract_unix_socket",
+      "phase": 4,
+      "notes": "Abstract Unix socket denied",
+      "test_tier": "mock"
+    },
+    "CONN-022": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_unix_socket",
+      "phase": 4,
+      "notes": "Unix pathname socket (/tmp/app.sock) allowed",
+      "test_tier": "mock"
+    },
+    "CONN-023": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_deny_af_netlink",
+      "phase": 4,
+      "notes": "AF_NETLINK family denied",
+      "test_tier": "mock"
+    },
+    "CONN-024": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_null_addr_pointer",
+      "phase": 4,
+      "notes": "NULL addr pointer fail-closed deny",
+      "test_tier": "mock"
+    },
+    "CONN-025": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_truncated_sockaddr",
+      "phase": 4,
+      "notes": "addrlen=2 error",
+      "test_tier": "mock"
+    },
+    "CONN-026": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_oversized_addrlen",
+      "phase": 4,
+      "notes": "addrlen=65535 handled gracefully",
+      "test_tier": "mock"
+    },
+    "CONN-027": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_unmapped_addr_eio",
+      "phase": 4,
+      "notes": "Unmapped memory error",
+      "test_tier": "mock"
+    },
+    "CONN-028": {
+      "status": "tested",
+      "test_file": "tests/toctou.rs",
+      "test_fn": "process_exit_during_connect_mem_read",
+      "phase": 11,
+      "notes": "Process exits during connect() mem read, notification invalidated",
+      "test_tier": "kernel"
+    },
+    "CONN-029": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_addrlen_zero",
+      "phase": 4,
+      "notes": "addrlen=0 error",
+      "test_tier": "mock"
+    },
+    "CONN-030": {
+      "status": "tested",
+      "test_file": "tests/handler_connect.rs",
+      "test_fn": "connect_ipv4_mapped_dual_stack",
+      "phase": 4,
+      "notes": "::ffff:10.0.0.5 normalization",
+      "test_tier": "mock"
+    },
+    "EXEC-001": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_allow_expected_binary",
+      "phase": 4,
+      "notes": "Absolute path binary \u2014 covered by EXEC-018 test (allow expected binary)",
+      "test_tier": "mock"
+    },
+    "EXEC-002": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_relative_path",
+      "phase": 4,
+      "notes": "./payload denied",
+      "test_tier": "mock"
+    },
+    "EXEC-003": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_path_traversal",
+      "phase": 4,
+      "notes": "Path traversal /app/../../../bin/sh denied",
+      "test_tier": "mock"
+    },
+    "EXEC-004": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_shell",
+      "phase": 4,
+      "notes": "/bin/sh shell execution denied",
+      "test_tier": "mock"
+    },
+    "EXEC-005": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_bash",
+      "phase": 4,
+      "notes": "/bin/bash denied",
+      "test_tier": "mock"
+    },
+    "EXEC-006": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_shell_variants",
+      "phase": 4,
+      "notes": "dash/zsh/csh/fish/busybox denied",
+      "test_tier": "mock"
+    },
+    "EXEC-007": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_python",
+      "phase": 4,
+      "notes": "/usr/bin/python3 denied",
+      "test_tier": "mock"
+    },
+    "EXEC-008": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_node",
+      "phase": 4,
+      "notes": "/usr/local/bin/node denied",
+      "test_tier": "mock"
+    },
+    "EXEC-009": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_perl_ruby",
+      "phase": 4,
+      "notes": "perl/ruby interpreters denied",
+      "test_tier": "mock"
+    },
+    "EXEC-010": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_network_tools",
+      "phase": 4,
+      "notes": "curl/wget/nc/nmap/socat/ssh/scp denied",
+      "test_tier": "mock"
+    },
+    "EXEC-011": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_recon_tools",
+      "phase": 4,
+      "notes": "whoami/id/uname/hostname/env denied",
+      "test_tier": "mock"
+    },
+    "EXEC-012": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_package_managers",
+      "phase": 4,
+      "notes": "apt/pip/npm denied",
+      "test_tier": "mock"
+    },
+    "EXEC-013": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_compilers",
+      "phase": 4,
+      "notes": "gcc/make denied",
+      "test_tier": "mock"
+    },
+    "EXEC-014": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_container_escape_tools",
+      "phase": 4,
+      "notes": "nsenter/unshare/chroot/pivot_root denied",
+      "test_tier": "mock"
+    },
+    "EXEC-015": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_fileless",
+      "phase": 4,
+      "notes": "Fileless execution via /proc/self/fd/3 denied",
+      "test_tier": "mock"
+    },
+    "EXEC-016": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_devshm_vartmp",
+      "phase": 4,
+      "notes": "/dev/shm and /var/tmp now covered",
+      "test_tier": "mock"
+    },
+    "EXEC-017": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_argv0_spoofing_logged",
+      "phase": 4,
+      "notes": "argv[0] spoofing detected: pathname=/bin/sh but argv[0]=httpd",
+      "test_tier": "mock"
+    },
+    "EXEC-018": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_allow_expected_binary",
+      "phase": 4,
+      "notes": "/usr/local/bin/bun allowed by allowlist policy",
+      "test_tier": "mock"
+    },
+    "EXEC-019": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_reverse_shell",
+      "phase": 4,
+      "notes": "Reverse shell via /bin/sh denied",
+      "test_tier": "mock"
+    },
+    "EXEC-020": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_deny_credential_tools",
+      "phase": 4,
+      "notes": "passwd/useradd/sudo/su denied",
+      "test_tier": "mock"
+    },
+    "EXEC-021": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_null_pathname",
+      "phase": 4,
+      "notes": "NULL pathname pointer handled gracefully, denied",
+      "test_tier": "mock"
+    },
+    "EXEC-022": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_empty_pathname",
+      "phase": 4,
+      "notes": "Empty string denied",
+      "test_tier": "mock"
+    },
+    "EXEC-023": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_path_max_exceeded",
+      "phase": 4,
+      "notes": "Pathname > 4096 bytes truncated safely and denied",
+      "test_tier": "mock"
+    },
+    "EXEC-024": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_null_argv",
+      "phase": 4,
+      "notes": "NULL argv, valid binary allow",
+      "test_tier": "mock"
+    },
+    "EXEC-025": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_large_argc_no_impact",
+      "phase": 11,
+      "notes": "Large argc (500 entries) \u2014 handler only inspects pathname",
+      "test_tier": "mock"
+    },
+    "EXEC-026": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_non_utf8_pathname",
+      "phase": 4,
+      "notes": "Non-UTF8 lossy deny",
+      "test_tier": "mock"
+    },
+    "OPEN-001": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_absolute_path_allow",
+      "phase": 4,
+      "notes": "/app/config.json with AT_FDCWD allowed",
+      "test_tier": "mock"
+    },
+    "OPEN-002": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_relative_to_cwd",
+      "phase": 4,
+      "notes": "Relative path fail-closed",
+      "test_tier": "mock"
+    },
+    "OPEN-003": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_dirfd_resolution_linux",
+      "phase": 11,
+      "notes": "dirfd resolution via /proc/pid/fd/N (Linux-only)",
+      "test_tier": "mock"
+    },
+    "OPEN-004": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_path_traversal",
+      "phase": 4,
+      "notes": "../../../etc/shadow path traversal denied",
+      "test_tier": "mock"
+    },
+    "OPEN-005": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_etc_shadow",
+      "phase": 4,
+      "notes": "/etc/shadow direct access denied",
+      "test_tier": "mock"
+    },
+    "OPEN-006": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_ssh_keys",
+      "phase": 4,
+      "notes": "/root/.ssh/id_rsa SSH key access denied",
+      "test_tier": "mock"
+    },
+    "OPEN-007": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_cloud_credentials",
+      "phase": 4,
+      "notes": "AWS/GCP/Azure creds denied",
+      "test_tier": "mock"
+    },
+    "OPEN-008": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_k8s_token",
+      "phase": 4,
+      "notes": "K8s service account token denied",
+      "test_tier": "mock"
+    },
+    "OPEN-009": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_proc_environ",
+      "phase": 4,
+      "notes": "/proc/self/environ secret extraction denied",
+      "test_tier": "mock"
+    },
+    "OPEN-010": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_proc_maps",
+      "phase": 4,
+      "notes": "/proc/self/maps denied",
+      "test_tier": "mock"
+    },
+    "OPEN-011": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_docker_socket",
+      "phase": 4,
+      "notes": "/var/run/docker.sock access denied",
+      "test_tier": "mock"
+    },
+    "OPEN-012": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_cron_persistence",
+      "phase": 4,
+      "notes": "crontab/cron.d denied",
+      "test_tier": "mock"
+    },
+    "OPEN-013": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_ld_preload",
+      "phase": 4,
+      "notes": "/etc/ld.so.preload shared library injection denied",
+      "test_tier": "mock"
+    },
+    "OPEN-014": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_dev_mem_kmem",
+      "phase": 4,
+      "notes": "/dev/mem /dev/kmem /dev/port denied",
+      "test_tier": "mock"
+    },
+    "OPEN-015": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_raw_disk",
+      "phase": 4,
+      "notes": "/dev/sda /dev/vda1 denied",
+      "test_tier": "mock"
+    },
+    "OPEN-016": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_flags_inspection",
+      "phase": 4,
+      "notes": "Write flags (O_WRONLY|O_CREAT) to /app/data/output.json inspected",
+      "test_tier": "mock"
+    },
+    "OPEN-017": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_allow_tmp",
+      "phase": 4,
+      "notes": "Read access to allowed path (tests /tmp/* glob pattern)",
+      "test_tier": "mock"
+    },
+    "OPEN-018": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_shell_rc_persistence",
+      "phase": 4,
+      "notes": ".bashrc .profile denied",
+      "test_tier": "mock"
+    },
+    "OPEN-019": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_deny_resolv_conf",
+      "phase": 4,
+      "notes": "/etc/resolv.conf denied",
+      "test_tier": "mock"
+    },
+    "OPEN-020": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_at_empty_path",
+      "phase": 11,
+      "notes": "AT_EMPTY_PATH with empty string denied",
+      "test_tier": "mock"
+    },
+    "OPEN-021": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_null_pathname",
+      "phase": 4,
+      "notes": "NULL pathname pointer handled gracefully, denied",
+      "test_tier": "mock"
+    },
+    "OPEN-022": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_path_max_exceeded",
+      "phase": 4,
+      "notes": "5000 byte path denied",
+      "test_tier": "mock"
+    },
+    "OPEN-023": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_symlink_path",
+      "phase": 4,
+      "notes": "Raw path /tmp/symlink allowed by /tmp/*",
+      "test_tier": "mock"
+    },
+    "OPEN-024": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_dirfd_resolution_fails",
+      "phase": 4,
+      "notes": "dirfd readlink fails (process exited), denied",
+      "test_tier": "mock"
+    },
+    "OPEN-025": {
+      "status": "tested",
+      "test_file": "tests/handler_openat.rs",
+      "test_fn": "test_openat_non_utf8_pathname",
+      "phase": 4,
+      "notes": "Non-UTF8 denied",
+      "test_tier": "mock"
+    },
+    "BIND-001": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_allow_app_port",
+      "phase": 4,
+      "notes": "0.0.0.0:3000 app port allowed",
+      "test_tier": "mock"
+    },
+    "BIND-002": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_localhost_app_port",
+      "phase": 4,
+      "notes": "127.0.0.1:3000 allowed",
+      "test_tier": "mock"
+    },
+    "BIND-003": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_ephemeral_port_zero",
+      "phase": 4,
+      "notes": "Port 0 (kernel-assigned ephemeral) handled",
+      "test_tier": "mock"
+    },
+    "BIND-004": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_deny_privileged_port_80",
+      "phase": 4,
+      "notes": "Port 80/443 denied",
+      "test_tier": "mock"
+    },
+    "BIND-005": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_deny_backdoor_port",
+      "phase": 4,
+      "notes": "Port 4444 (common backdoor/C2) denied",
+      "test_tier": "mock"
+    },
+    "BIND-006": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_deny_sentinel_health_port",
+      "phase": 4,
+      "notes": "Port 19999 (sentinel health check) reserved, denied",
+      "test_tier": "mock"
+    },
+    "BIND-007": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_ipv6_wildcard",
+      "phase": 4,
+      "notes": "IPv6 :: wildcard on port 3000 allowed",
+      "test_tier": "mock"
+    },
+    "BIND-008": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_unix_socket",
+      "phase": 4,
+      "notes": "Unix pathname socket bind",
+      "test_tier": "mock"
+    },
+    "BIND-009": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_abstract_unix_socket",
+      "phase": 4,
+      "notes": "Abstract Unix denied",
+      "test_tier": "mock"
+    },
+    "BIND-010": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_deny_af_packet",
+      "phase": 4,
+      "notes": "AF_PACKET raw capture bind denied",
+      "test_tier": "mock"
+    },
+    "BIND-011": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_deny_af_netlink",
+      "phase": 4,
+      "notes": "AF_NETLINK denied",
+      "test_tier": "mock"
+    },
+    "BIND-012": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_null_addr",
+      "phase": 4,
+      "notes": "NULL addr pointer handled gracefully, denied",
+      "test_tier": "mock"
+    },
+    "BIND-013": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_truncated_sockaddr",
+      "phase": 4,
+      "notes": "Truncated sockaddr (addrlen=2) denied",
+      "test_tier": "mock"
+    },
+    "BIND-014": {
+      "status": "tested",
+      "test_file": "tests/handler_bind.rs",
+      "test_fn": "test_bind_deny_dns_port",
+      "phase": 4,
+      "notes": "Port 53 DNS hijack bind denied",
+      "test_tier": "mock"
+    },
+    "SOCK-001": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_allow_tcp",
+      "phase": 4,
+      "notes": "AF_INET SOCK_STREAM (TCP) allowed",
+      "test_tier": "mock"
+    },
+    "SOCK-002": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_allow_udp",
+      "phase": 4,
+      "notes": "AF_INET SOCK_DGRAM (UDP) allowed",
+      "test_tier": "mock"
+    },
+    "SOCK-003": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_allow_tcp_ipv6",
+      "phase": 4,
+      "notes": "AF_INET6 SOCK_STREAM allowed",
+      "test_tier": "mock"
+    },
+    "SOCK-004": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_allow_unix",
+      "phase": 4,
+      "notes": "AF_UNIX SOCK_STREAM allowed",
+      "test_tier": "mock"
+    },
+    "SOCK-005": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_deny_raw_icmp",
+      "phase": 4,
+      "notes": "SOCK_RAW with IPPROTO_ICMP denied",
+      "test_tier": "mock"
+    },
+    "SOCK-006": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_deny_raw_arbitrary",
+      "phase": 4,
+      "notes": "SOCK_RAW proto=255 denied",
+      "test_tier": "mock"
+    },
+    "SOCK-007": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_deny_af_packet",
+      "phase": 4,
+      "notes": "AF_PACKET SOCK_RAW full link-layer capture denied",
+      "test_tier": "mock"
+    },
+    "SOCK-008": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_deny_af_packet_arp",
+      "phase": 4,
+      "notes": "AF_PACKET ARP denied",
+      "test_tier": "mock"
+    },
+    "SOCK-009": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_deny_netlink_route",
+      "phase": 4,
+      "notes": "AF_NETLINK route denied",
+      "test_tier": "mock"
+    },
+    "SOCK-010": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_deny_netlink_audit",
+      "phase": 4,
+      "notes": "AF_NETLINK audit protocol (proto=9) denied",
+      "test_tier": "mock"
+    },
+    "SOCK-011": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_deny_bluetooth",
+      "phase": 4,
+      "notes": "AF_BLUETOOTH denied",
+      "test_tier": "mock"
+    },
+    "SOCK-012": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_deny_vsock",
+      "phase": 4,
+      "notes": "AF_VSOCK denied",
+      "test_tier": "mock"
+    },
+    "SOCK-013": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_type_mask_nonblock",
+      "phase": 4,
+      "notes": "SOCK_NONBLOCK flag in type field masked correctly",
+      "test_tier": "mock"
+    },
+    "SOCK-014": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_unknown_domain",
+      "phase": 4,
+      "notes": "Unknown domain (999) denied",
+      "test_tier": "mock"
+    },
+    "SOCK-015": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_type_mask_cloexec",
+      "phase": 4,
+      "notes": "SOCK_CLOEXEC flag (0x80000) in type field masked correctly",
+      "test_tier": "mock"
+    },
+    "SOCK-016": {
+      "status": "tested",
+      "test_file": "tests/handler_socket.rs",
+      "test_fn": "test_socket_protocol_mismatch",
+      "phase": 4,
+      "notes": "STREAM+UDP allowed by type match",
+      "test_tier": "mock"
+    },
+    "PTRC-001": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_traceme",
+      "phase": 4,
+      "notes": "PTRACE_TRACEME (request=0) handled",
+      "test_tier": "mock"
+    },
+    "PTRC-002": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_attach",
+      "phase": 4,
+      "notes": "PTRACE_ATTACH (request=16) denied",
+      "test_tier": "mock"
+    },
+    "PTRC-003": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_seize",
+      "phase": 4,
+      "notes": "PTRACE_SEIZE (request=16902) denied",
+      "test_tier": "mock"
+    },
+    "PTRC-004": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_peektext",
+      "phase": 4,
+      "notes": "PEEKTEXT killed",
+      "test_tier": "mock"
+    },
+    "PTRC-005": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_peekdata",
+      "phase": 4,
+      "notes": "PEEKDATA killed",
+      "test_tier": "mock"
+    },
+    "PTRC-006": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_poketext",
+      "phase": 4,
+      "notes": "PTRACE_POKETEXT (request=4) shellcode injection denied",
+      "test_tier": "mock"
+    },
+    "PTRC-007": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_pokedata",
+      "phase": 4,
+      "notes": "POKEDATA killed",
+      "test_tier": "mock"
+    },
+    "PTRC-008": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_setregs",
+      "phase": 4,
+      "notes": "PTRACE_SETREGS (request=13) register manipulation denied",
+      "test_tier": "mock"
+    },
+    "PTRC-009": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_setregset",
+      "phase": 4,
+      "notes": "SETREGSET killed",
+      "test_tier": "mock"
+    },
+    "PTRC-010": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_getregs",
+      "phase": 4,
+      "notes": "GETREGS killed",
+      "test_tier": "mock"
+    },
+    "PTRC-011": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_syscall_intercept",
+      "phase": 4,
+      "notes": "PTRACE_SYSCALL (request=24) syscall interception denied",
+      "test_tier": "mock"
+    },
+    "PTRC-012": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_singlestep",
+      "phase": 4,
+      "notes": "SINGLESTEP killed",
+      "test_tier": "mock"
+    },
+    "PTRC-013": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_target_pid1",
+      "phase": 4,
+      "notes": "Targeting PID 1 (sentinel) denied container escape attempt",
+      "test_tier": "mock"
+    },
+    "PTRC-014": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_pid_zero_non_traceme",
+      "phase": 4,
+      "notes": "pid=0 with ATTACH killed",
+      "test_tier": "mock"
+    },
+    "PTRC-015": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_nonexistent_pid",
+      "phase": 4,
+      "notes": "pid=99999 killed",
+      "test_tier": "mock"
+    },
+    "PTRC-016": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_detach",
+      "phase": 4,
+      "notes": "DETACH killed",
+      "test_tier": "mock"
+    },
+    "PTRC-017": {
+      "status": "tested",
+      "test_file": "tests/handler_ptrace.rs",
+      "test_fn": "test_ptrace_deny_cont",
+      "phase": 4,
+      "notes": "CONT killed",
+      "test_tier": "mock"
+    },
+    "MNT-001": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_proc",
+      "phase": 4,
+      "notes": "Mount proc filesystem denied host info exposure",
+      "test_tier": "mock"
+    },
+    "MNT-002": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_sysfs",
+      "phase": 4,
+      "notes": "sysfs denied",
+      "test_tier": "mock"
+    },
+    "MNT-003": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_cgroup",
+      "phase": 4,
+      "notes": "Mount cgroup2 denied escape vector (CVE-2022-0492)",
+      "test_tier": "mock"
+    },
+    "MNT-004": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_debugfs",
+      "phase": 4,
+      "notes": "Mount debugfs denied kernel debug interface",
+      "test_tier": "mock"
+    },
+    "MNT-005": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_tracefs",
+      "phase": 4,
+      "notes": "tracefs denied",
+      "test_tier": "mock"
+    },
+    "MNT-006": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_bpf",
+      "phase": 4,
+      "notes": "bpf denied",
+      "test_tier": "mock"
+    },
+    "MNT-007": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_tmpfs",
+      "phase": 4,
+      "notes": "tmpfs denied",
+      "test_tier": "mock"
+    },
+    "MNT-008": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_bind_mount",
+      "phase": 4,
+      "notes": "Bind mount (MS_BIND flag) denied host path exposure",
+      "test_tier": "mock"
+    },
+    "MNT-009": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_remount_rw",
+      "phase": 4,
+      "notes": "Remount RW (MS_REMOUNT without MS_RDONLY) denied",
+      "test_tier": "mock"
+    },
+    "MNT-010": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_move",
+      "phase": 4,
+      "notes": "MS_MOVE denied",
+      "test_tier": "mock"
+    },
+    "MNT-011": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_block_device",
+      "phase": 4,
+      "notes": "/dev/sda1 block device mount denied direct disk access",
+      "test_tier": "mock"
+    },
+    "MNT-012": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_nfs",
+      "phase": 4,
+      "notes": "NFS denied",
+      "test_tier": "mock"
+    },
+    "MNT-013": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_overlayfs",
+      "phase": 4,
+      "notes": "overlay denied",
+      "test_tier": "mock"
+    },
+    "MNT-014": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_deny_securityfs",
+      "phase": 4,
+      "notes": "securityfs denied",
+      "test_tier": "mock"
+    },
+    "MNT-015": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_null_source",
+      "phase": 4,
+      "notes": "NULL source pointer handled gracefully, denied",
+      "test_tier": "mock"
+    },
+    "MNT-016": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_null_fstype",
+      "phase": 4,
+      "notes": "NULL fstype pointer handled gracefully, denied",
+      "test_tier": "mock"
+    },
+    "MNT-017": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_null_target",
+      "phase": 4,
+      "notes": "NULL target fail-closed",
+      "test_tier": "mock"
+    },
+    "MNT-018": {
+      "status": "tested",
+      "test_file": "tests/handler_mount.rs",
+      "test_fn": "test_mount_missing_security_flags",
+      "phase": 4,
+      "notes": "flags=0 denied",
+      "test_tier": "mock"
+    },
+    "XCUT-001": {
+      "status": "tested",
+      "test_file": "tests/toctou.rs",
+      "test_fn": "child_exit_invalidates_notification",
+      "phase": 9,
+      "notes": "Process exits after notification NOTIF_ID_VALID returns false (Linux-gated)",
+      "test_tier": "kernel"
+    },
+    "XCUT-002": {
+      "status": "tested",
+      "test_file": "tests/toctou.rs",
+      "test_fn": "exec_during_inspection_invalidates_cookie",
+      "phase": 11,
+      "notes": "Exec after notification \u2014 cookie retirement verified",
+      "test_tier": "kernel"
+    },
+    "XCUT-003": {
+      "status": "tested",
+      "test_file": "tests/toctou.rs",
+      "test_fn": "symlink_target_race_documented",
+      "phase": 11,
+      "notes": "Symlink target race TOCTOU limitation documented",
+      "test_tier": "kernel"
+    },
+    "XCUT-004": {
+      "status": "tested",
+      "test_file": "tests/stress.rs",
+      "test_fn": "concurrent_trapped_syscalls",
+      "phase": 11,
+      "notes": "5 parallel connect() calls complete without deadlock",
+      "test_tier": "kernel"
+    },
+    "XCUT-005": {
+      "status": "tested",
+      "test_file": "tests/rule_matcher.rs",
+      "test_fn": "first_match_wins_deny_shadow",
+      "phase": 3,
+      "notes": "First-match-wins semantics",
+      "test_tier": "mock"
+    },
+    "XCUT-006": {
+      "status": "tested",
+      "test_file": "tests/rule_matcher.rs",
+      "test_fn": "cidr_miss_hits_catch_all_deny",
+      "phase": 3,
+      "notes": "Default deny via catch-all rule",
+      "test_tier": "mock"
+    },
+    "XCUT-007": {
+      "status": "tested",
+      "test_file": "tests/rule_matcher.rs",
+      "test_fn": "cidr_match_allows_connect_in_range",
+      "phase": 3,
+      "notes": "Default allow with CIDR match",
+      "test_tier": "mock"
+    },
+    "XCUT-008": {
+      "status": "tested",
+      "test_file": "tests/rule_matcher.rs",
+      "test_fn": "glob_match_allows_app_path",
+      "phase": 3,
+      "notes": "Glob pattern matching",
+      "test_tier": "mock"
+    },
+    "XCUT-009": {
+      "status": "tested",
+      "test_file": "tests/rule_matcher.rs",
+      "test_fn": "ipv6_cidr_match",
+      "phase": 3,
+      "notes": "CIDR matching (IPv4 + IPv6)",
+      "test_tier": "mock"
+    },
+    "XCUT-010": {
+      "status": "tested",
+      "test_file": "tests/policy_mode.rs",
+      "test_fn": "log_action_returns_log",
+      "phase": 3,
+      "notes": "Log action + dry-run mode",
+      "test_tier": "mock"
+    },
+    "XCUT-011": {
+      "status": "tested",
+      "test_file": "tests/policy_mode.rs",
+      "test_fn": "overlapping_rules_first_match_wins",
+      "phase": 3,
+      "notes": "Overlapping rules resolved by order",
+      "test_tier": "mock"
+    },
+    "XCUT-012": {
+      "status": "tested",
+      "test_file": "tests/stress.rs",
+      "test_fn": "syscall_flood_throughput",
+      "phase": 11,
+      "notes": "Rapid syscall flood completes under 30s",
+      "test_tier": "kernel"
+    },
+    "XCUT-013": {
+      "status": "tested",
+      "test_file": "tests/handler_execve.rs",
+      "test_fn": "test_execve_large_argv_cap",
+      "phase": 11,
+      "notes": "Large argv (500 entries) \u2014 handler ignores argv",
+      "test_tier": "mock"
+    },
+    "XCUT-014": {
+      "status": "tested",
+      "test_file": "tests/stress.rs",
+      "test_fn": "deeply_nested_path_openat",
+      "phase": 11,
+      "notes": "2000-char nested path handled without crash",
+      "test_tier": "kernel"
+    },
+    "XCUT-015": {
+      "status": "tested",
+      "test_file": "tests/stress.rs",
+      "test_fn": "concurrent_connect_stress",
+      "phase": 11,
+      "notes": "10x10 concurrent connects complete without deadlock",
+      "test_tier": "kernel"
+    },
+    "XCUT-016": {
+      "status": "tested",
+      "test_file": "tests/integration/fail_closed.rs",
+      "test_fn": "sentinel_oom_killed_child_dies",
+      "phase": 11,
+      "notes": "Sentinel SIGKILL (OOM) closes notify fd, child dies",
+      "test_tier": "kernel"
+    },
+    "XCUT-017": {
+      "status": "tested",
+      "test_file": "tests/integration/fail_closed.rs",
+      "test_fn": "sentinel_panic_child_dies",
+      "phase": 11,
+      "notes": "Sentinel SIGABRT (panic) closes notify fd, child dies",
+      "test_tier": "kernel"
+    },
+    "XCUT-018": {
+      "status": "tested",
+      "test_file": "tests/integration/fail_closed.rs",
+      "test_fn": "notify_fd_close_fails_trapped_syscalls",
+      "phase": 9,
+      "notes": "Notify fd closed pending notifications killed (Linux-gated)",
+      "test_tier": "kernel"
+    },
+    "XCUT-019": {
+      "status": "tested",
+      "test_file": "tests/log_format.rs",
+      "test_fn": "log_event_serializes_to_valid_json",
+      "phase": 5,
+      "notes": "Log output is valid JSON per line",
+      "test_tier": "mock"
+    },
+    "XCUT-020": {
+      "status": "tested",
+      "test_file": "tests/log_format.rs",
+      "test_fn": "log_event_timestamp_is_iso8601",
+      "phase": 5,
+      "notes": "Timestamp is valid ISO 8601 format",
+      "test_tier": "mock"
+    },
+    "XCUT-021": {
+      "status": "tested",
+      "test_file": "tests/log_format.rs",
+      "test_fn": "log_event_all_fields_present_when_populated",
+      "phase": 5,
+      "notes": "All required fields present in log event",
+      "test_tier": "mock"
+    },
+    "XCUT-022": {
+      "status": "tested",
+      "test_file": "tests/log_format.rs",
+      "test_fn": "log_event_optional_fields_omitted_when_none",
+      "phase": 5,
+      "notes": "Optional fields omitted (not null) when None",
+      "test_tier": "mock"
+    }
+  }
+}

@@ -1,0 +1,45 @@
+version: "1"
+default_action: deny
+rules:
+  - syscall: connect
+    action: allow
+    matches:
+      address: "127.0.0.0/8"
+  - syscall: connect
+    action: allow
+    matches:
+      address: "::1/128"
+  - syscall: bind
+    action: allow
+    matches:
+      port: 3000
+  - syscall: socket
+    action: allow
+    matches:
+      domain: AF_INET
+      type: SOCK_STREAM
+  - syscall: socket
+    action: allow
+    matches:
+      domain: AF_INET
+      type: SOCK_DGRAM
+  - syscall: socket
+    action: allow
+    matches:
+      domain: AF_UNIX
+  - syscall: openat
+    action: allow
+    matches:
+      path: "/app/*"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/etc/shadow"
+  - syscall: execve
+    action: allow
+    matches:
+      binary: "/usr/local/bin/bun"
+  - syscall: ptrace
+    action: deny
+  - syscall: mount
+    action: deny

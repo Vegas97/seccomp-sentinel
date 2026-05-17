@@ -1,0 +1,16 @@
+version: "1"
+default_action: deny
+rules:
+  # Allow chmod on /tmp/*
+  - syscall: fchmodat
+    action: allow
+    matches:
+      path: "/tmp/*"
+  # Deny chmod on /etc/shadow
+  - syscall: fchmodat
+    action: deny
+    matches:
+      path: "/etc/shadow"
+  # Allow everything else for fchmodat
+  - syscall: fchmodat
+    action: allow

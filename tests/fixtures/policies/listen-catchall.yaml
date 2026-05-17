@@ -1,0 +1,6 @@
+version: "1"
+default_action: deny
+rules:
+  # Allow listen on any port (catch-all, no matches block)
+  - syscall: listen
+    action: allow

@@ -1,0 +1,14 @@
+# Test policy for AlertMode + Action::Log scenario coverage.
+#
+# Allows the child to run normally while logging openat events on /etc/hosts.
+# Used by tests/scenarios/alert-log-mode.sh to verify:
+#   - AlertMode::All        posts policy_decision events with action=log
+#   - AlertMode::Violations does NOT post on Log (only deny/kill)
+#   - AlertMode::Off        does not post anything
+version: "1"
+default_action: allow
+rules:
+  - syscall: openat
+    action: log
+    matches:
+      path: "/etc/hosts"

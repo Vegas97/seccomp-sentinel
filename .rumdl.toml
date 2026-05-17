@@ -1,0 +1,15 @@
+# rumdl — Markdown linter config
+# Install: cargo install rumdl
+# Run:     rumdl check README.md
+
+respect-gitignore = true
+exclude = [".claude", "target"]
+
+# Allow H1 heading alongside frontmatter title
+disable = ["MD025"]
+
+# Relax line-length for tables, code blocks, and long-form wiki prose
+[MD013]
+line-length = 120
+code-blocks = false
+tables = false

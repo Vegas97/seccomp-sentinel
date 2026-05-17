@@ -1,0 +1,366 @@
+# Production-strict policy for a typical Bun/Node service in a libkrun VM
+version: "1"
+default_action: deny
+rules:
+  # Network: allow only internal + squid proxy
+  - syscall: connect
+    action: allow
+    matches:
+      address: "127.0.0.0/8"
+  - syscall: connect
+    action: allow
+    matches:
+      address: "10.0.0.0/8"
+  - syscall: connect
+    action: deny
+    matches:
+      address: "169.254.169.254/32"
+  - syscall: connect
+    action: deny
+    matches:
+      address: "172.17.0.1/32"
+  - syscall: connect
+    action: deny
+    matches:
+      path: "/var/run/docker.sock"
+  - syscall: connect
+    action: deny
+    matches:
+      path: "/run/containerd/containerd.sock"
+
+  # Bind: only the app port
+  - syscall: bind
+    action: allow
+    matches:
+      port: 3000
+
+  # Socket: TCP/UDP/Unix only, no raw
+  - syscall: socket
+    action: allow
+    matches:
+      domain: AF_INET
+      type: SOCK_STREAM
+  - syscall: socket
+    action: allow
+    matches:
+      domain: AF_INET
+      type: SOCK_DGRAM
+  - syscall: socket
+    action: allow
+    matches:
+      domain: AF_INET6
+      type: SOCK_STREAM
+  - syscall: socket
+    action: allow
+    matches:
+      domain: AF_UNIX
+
+  # Execve: only the expected runtime
+  - syscall: execve
+    action: allow
+    matches:
+      binary: "/usr/local/bin/bun"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/bin/sh"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/bin/bash"
+
+  # Shell variants
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/bin/dash"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/bin/zsh"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/bin/csh"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/bin/fish"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/bin/busybox"
+
+  # Interpreters
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/python*"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/local/bin/node"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/perl"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/ruby"
+
+  # Network tools
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/curl"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/wget"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/nc"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/nmap"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/socat"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/ssh"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/scp"
+
+  # Recon tools
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/whoami"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/id"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/uname"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/hostname"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/env"
+
+  # Package managers
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/apt*"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/pip"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/npm"
+
+  # Compilers
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/gcc"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/make"
+
+  # Container escape tools
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/nsenter"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/unshare"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/sbin/chroot"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/sbin/pivot_root"
+
+  # Credential manipulation tools
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/passwd"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/sbin/useradd"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/sudo"
+  - syscall: execve
+    action: deny
+    matches:
+      binary: "/usr/bin/su"
+
+  # Openat: allow app dir, deny sensitive paths
+  - syscall: openat
+    action: allow
+    matches:
+      path: "/app/*"
+  - syscall: openat
+    action: allow
+    matches:
+      path: "/tmp/*"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/etc/shadow"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/root/.ssh/*"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/proc/*/environ"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/etc/ld.so.preload"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/var/run/docker.sock"
+
+  # Cloud credentials
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/root/.aws/*"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/root/.config/gcloud/*"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/root/.azure/*"
+
+  # Kubernetes service account
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/var/run/secrets/kubernetes.io/*"
+
+  # Process info
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/proc/*/maps"
+
+  # Kernel/device access
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/dev/mem"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/dev/kmem"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/dev/port"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/dev/sda*"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/dev/vda*"
+
+  # Persistence paths
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/etc/crontab"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/etc/cron.d/*"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/var/spool/cron/*"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/root/.bashrc"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/root/.profile"
+
+  # DNS tampering
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/etc/resolv.conf"
+
+  # Linker config
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/etc/ld.so.conf"
+
+  # Ptrace: kill all
+  - syscall: ptrace
+    action: kill
+
+  # Mount: deny all
+  - syscall: mount
+    action: deny
+
+  # Setsockopt: deny SO_REUSEPORT (prevents port-hijacking bypass of bind rules)
+  - syscall: setsockopt
+    action: deny
+    matches:
+      level: SOL_SOCKET
+      optname: SO_REUSEPORT
+  - syscall: setsockopt
+    action: allow
+    matches:
+      level: SOL_SOCKET
+      optname: SO_REUSEADDR
+  - syscall: setsockopt
+    action: allow
+
+  # Listen: only on declared service port
+  - syscall: listen
+    action: allow
+    matches:
+      port: 3000
+
+  # Fchmodat: deny all (prevent setuid/setgid bit manipulation)
+  - syscall: fchmodat
+    action: deny

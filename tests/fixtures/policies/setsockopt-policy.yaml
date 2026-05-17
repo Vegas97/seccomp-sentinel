@@ -1,0 +1,16 @@
+version: "1"
+default_action: allow
+rules:
+  # Deny SO_REUSEPORT — prevents port-hijacking bypass of bind() rules
+  - syscall: setsockopt
+    action: deny
+    matches:
+      level: SOL_SOCKET
+      optname: SO_REUSEPORT
+
+  # Explicitly allow SO_REUSEADDR (normal server restart)
+  - syscall: setsockopt
+    action: allow
+    matches:
+      level: SOL_SOCKET
+      optname: SO_REUSEADDR

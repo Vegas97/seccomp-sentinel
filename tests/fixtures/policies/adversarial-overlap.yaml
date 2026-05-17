@@ -1,0 +1,13 @@
+# Adversarial policy: tests first-match-wins with overlapping rules.
+# The narrow deny for /etc/shadow MUST fire before the broad allow for /etc/*.
+version: "1"
+default_action: deny
+rules:
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/etc/shadow"
+  - syscall: openat
+    action: allow
+    matches:
+      path: "/etc/*"

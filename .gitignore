@@ -1,0 +1,30 @@
+# Build artifacts
+/target
+
+# Release binaries — built locally, uploaded to GitHub Releases, never committed
+/sentinel-aarch64-unknown-linux-musl
+/sentinel-x86_64-unknown-linux-musl
+/SHA256SUMS
+
+# Local agent/workspace context (never publish)
+.context/
+.rumdl_cache/
+
+# Local-only AI/dev context — kept on disk for AI assistance, NEVER published
+/CLAUDE.md
+/.claude/
+/docs/
+
+# Logs
+*.log
+
+# Environment / secrets
+.env
+.env.*
+
+# Editor / OS
+*.swp
+.DS_Store
+
+# Crash dumps
+core

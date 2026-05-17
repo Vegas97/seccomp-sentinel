@@ -1,0 +1,21 @@
+# sentinel-test OCI image — Rust + build tools for running seccomp-sentinel tests
+#
+# Build on a Linux host (or in CI):
+#   buildah bud -t sentinel-test:latest -f tests/vm/Containerfile .
+#   # or
+#   docker build -t sentinel-test:latest -f tests/vm/Containerfile .
+#
+# Cannot be built on macOS with buildah (RUN requires Linux).
+# On macOS, use scripts/vm-test-net.sh which bootstraps at boot time instead.
+
+FROM alpine:3.19
+
+# Build tools + bash (needed for /dev/tcp integration tests)
+RUN apk add --no-cache curl gcc musl-dev bash
+
+# Rust stable toolchain with clippy + rustfmt
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+RUN . /root/.cargo/env && rustup component add clippy rustfmt
+
+ENV PATH="/root/.cargo/bin:${PATH}"
+WORKDIR /workspace

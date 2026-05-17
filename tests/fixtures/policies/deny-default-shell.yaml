@@ -1,0 +1,40 @@
+version: "1"
+default_action: deny
+rules:
+  # Allow shell — needed for scenario tests
+  - syscall: execve
+    action: allow
+    matches:
+      binary: "/bin/sh"
+  - syscall: execve
+    action: allow
+    matches:
+      binary: "/bin/cat"
+  - syscall: execve
+    action: deny
+  # File access
+  - syscall: openat
+    action: allow
+    matches:
+      path: "/tmp/*"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/etc/shadow"
+  - syscall: openat
+    action: allow
+  # Network — allow localhost only
+  - syscall: connect
+    action: allow
+    matches:
+      address: "127.0.0.0/8"
+  - syscall: connect
+    action: deny
+  - syscall: socket
+    action: allow
+  - syscall: bind
+    action: allow
+  - syscall: ptrace
+    action: deny
+  - syscall: mount
+    action: deny

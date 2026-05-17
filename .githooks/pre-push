@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+# Pre-push hook: smart test selection based on changed files.
+# Installed automatically by scripts/setup.sh via core.hooksPath.
+#
+# ┌──────────────────────────┬────────────┬────────────┬───────────────┐
+# │ Gate                     │ pre-commit │ pre-push   │ CI            │
+# ├──────────────────────────┼────────────┼────────────┼───────────────┤
+# │ cargo fmt --check        │     ✓      │  ✓ (Colima)│  ✓            │
+# │ cargo clippy -D warnings │     ✓      │  ✓ (Colima)│  ✓            │
+# │ cargo test --all-targets │            │  ✓ (macOS) │  ✓ (3 OS)    │
+# │                          │            │  ✓ (Colima)│               │
+# │ scenario tests           │            │  ✓ (Colima)│  ✓            │
+# │ cross-arch release build │            │ opt-in [1] │  ✓ (x86+arm) │
+# └──────────────────────────┴────────────┴────────────┴───────────────┘
+# [1] Set SENTINEL_BUILD_TARGETS to enable. Requires cargo-zigbuild + zig.
+#     See README § Local Release Builds.
+#
+# ┌─────────────────────────────────────┬───────────┬─────────────┬──────┐
+# │ What Changed                        │ Unit/Mac  │ Linux Suite │ Skip │
+# ├─────────────────────────────────────┼───────────┼─────────────┼──────┤
+# │ docs/* or *.md only                 │     ✗     │      ✗      │  ✓   │
+# │ .github/* or LICENSE only           │     ✗     │      ✗      │  ✓   │
+# ├─────────────────────────────────────┼───────────┼─────────────┼──────┤
+# │ src/*                               │     ✓     │      ✓      │      │
+# │ Cargo.toml / Cargo.lock / .cargo/*  │     ✓     │      ✓      │      │
+# │ scripts/*                           │     ✓     │      ✓      │      │
+# ├─────────────────────────────────────┼───────────┼─────────────┼──────┤
+# │ unit test files (tests/*.rs)        │     ✓     │      ✗      │      │
+# │ integration tests (tests/integr..)  │     ✗     │      ✓      │      │
+# │ scenarios / vm tests                │     ✗     │      ✓      │      │
+# │ test harness (tests/harness/*)      │     ✓     │      ✓      │      │
+# │ test fixtures (tests/fixtures/*)    │     ✗     │      ✓      │      │
+# ├─────────────────────────────────────┼───────────┼─────────────┼──────┤
+# │ hooks or unknown files              │     ✗     │      ✗      │  ✗   │
+# └─────────────────────────────────────┴───────────┴─────────────┴──────┘
+
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+
+# Source local env overrides (gitignored) if present
+if [[ -f "$REPO_ROOT/.env.local" ]]; then
+    # shellcheck disable=SC1091
+    source "$REPO_ROOT/.env.local"
+fi
+
+# Colors
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+CYAN='\033[0;36m'
+BOLD='\033[1m'
+DIM='\033[2m'
+RESET='\033[0m'
+
+# ─── Read pre-push stdin and compute changed files ───
+# git sends one line per ref: <local-ref> <local-sha> <remote-ref> <remote-sha>
+# We process ALL ref pairs and union their diffs (handles multi-ref pushes).
+
+ZERO="0000000000000000000000000000000000000000"
+CHANGED=""
+RUN_ALL=false
+REF_COUNT=0
+
+while IFS=' ' read -r _lref lsha _rref rsha; do
+  REF_COUNT=$((REF_COUNT + 1))
+
+  # Skip delete pushes
+  if [ "$lsha" = "$ZERO" ]; then
+    continue
+  fi
+
+  if [ -n "$rsha" ] && [ "$rsha" != "$ZERO" ]; then
+    BASE="$rsha"
+    printf "${CYAN}pre-push:${RESET} diffing ${DIM}%s..%s${RESET}\n" "${BASE:0:8}" "${lsha:0:8}"
+  else
+    BASE=$(git merge-base "$lsha" origin/master 2>/dev/null) || true
+    if [ -z "$BASE" ]; then
+      printf "${CYAN}pre-push:${RESET} ${RED}cannot resolve merge-base — running all suites (fail-closed)${RESET}\n"
+      RUN_ALL=true
+      continue
+    fi
+    printf "${CYAN}pre-push:${RESET} new branch — diffing ${DIM}%s..%s${RESET}\n" "${BASE:0:8}" "${lsha:0:8}"
+  fi
+
+  REF_CHANGED=$(git diff --name-only "$BASE".."$lsha" 2>/dev/null) || true
+  if [ -z "$REF_CHANGED" ]; then
+    printf "${CYAN}pre-push:${RESET} ${RED}git diff failed for %s — running all suites (fail-closed)${RESET}\n" "${lsha:0:8}"
+    RUN_ALL=true
+    continue
+  fi
+
+  # Union changes across all refs
+  if [ -n "$CHANGED" ]; then
+    CHANGED=$(printf '%s\n%s' "$CHANGED" "$REF_CHANGED" | sort -u)
+  else
+    CHANGED="$REF_CHANGED"
+  fi
+done
+
+# If no refs were read (shouldn't happen), fail-closed
+if [ "$REF_COUNT" -eq 0 ]; then
+  printf "${CYAN}pre-push:${RESET} ${RED}no refs on stdin — running all suites (fail-closed)${RESET}\n"
+  RUN_ALL=true
+fi
+
+if [ "$RUN_ALL" = false ] && [ -z "$CHANGED" ]; then
+  printf "${CYAN}pre-push:${RESET} no changed files detected — skipping tests\n"
+  exit 0
+fi
+
+# ─── Classify changed files into zones ───
+HAS_SRC=false
+HAS_UNIT_TESTS=false
+HAS_LINUX_TESTS=false
+HAS_DOCS_ONLY=true
+
+while IFS= read -r file; do
+  case "$file" in
+    # Production source
+    src/*)                          HAS_SRC=true;         HAS_DOCS_ONLY=false ;;
+
+    # Config files — treat like src (affects both build targets)
+    Cargo.toml|Cargo.lock)          HAS_SRC=true;         HAS_DOCS_ONLY=false ;;
+    .cargo/*)                       HAS_SRC=true;         HAS_DOCS_ONLY=false ;;
+
+    # Build/test scripts — could affect either suite
+    scripts/*)                      HAS_SRC=true;         HAS_DOCS_ONLY=false ;;
+
+    # NOTE: Nested test paths MUST come before tests/*.rs because bash case
+    # globs treat * as matching /, so tests/*.rs would swallow tests/integration/*.rs.
+
+    # Integration / e2e / VM tests — Linux only
+    tests/integration/*)            HAS_LINUX_TESTS=true; HAS_DOCS_ONLY=false ;;
+    tests/scenarios/*)              HAS_LINUX_TESTS=true; HAS_DOCS_ONLY=false ;;
+    tests/vm/*)                     HAS_LINUX_TESTS=true; HAS_DOCS_ONLY=false ;;
+
+    # Shared test harness — affects both suites
+    tests/harness/*)                HAS_UNIT_TESTS=true;  HAS_LINUX_TESTS=true; HAS_DOCS_ONLY=false ;;
+
+    # Test fixtures — primarily used by integration tests
+    tests/fixtures/*)               HAS_LINUX_TESTS=true; HAS_DOCS_ONLY=false ;;
+
+    # Catch-all for other nested test dirs (e.g. future test subdirs)
+    tests/*/*)                      HAS_UNIT_TESTS=true;  HAS_LINUX_TESTS=true; HAS_DOCS_ONLY=false ;;
+
+    # Unit tests (top-level test files only — after nested patterns)
+    tests/*.rs)                     HAS_UNIT_TESTS=true;  HAS_DOCS_ONLY=false ;;
+
+    # Documentation — don't flip any flags
+    docs/*|*.md)                    ;;
+    .github/*|LICENSE*|NOTICE*)     ;;
+    Formula/*)                      ;;
+
+    # Hooks themselves
+    .githooks/*)                    HAS_DOCS_ONLY=false ;;
+
+    # Unknown files — be conservative, run everything
+    *)                              HAS_SRC=true; HAS_DOCS_ONLY=false ;;
+  esac
+done <<< "$CHANGED"
+
+# ─── Print classification ───
+printf "${CYAN}pre-push:${RESET} changed files:\n"
+while IFS= read -r file; do
+  printf "  ${DIM}%s${RESET}\n" "$file"
+done <<< "$CHANGED"
+
+# ─── Run tests based on what changed ───
+
+if [ "$RUN_ALL" = false ] && [ "$HAS_DOCS_ONLY" = true ]; then
+  printf "${CYAN}pre-push:${RESET} ${GREEN}only docs changed — skipping all tests${RESET}\n"
+  exit 0
+fi
+
+# macOS build + unit tests
+if [ "$RUN_ALL" = true ] || [ "$HAS_SRC" = true ] || [ "$HAS_UNIT_TESTS" = true ]; then
+  printf "\n${CYAN}pre-push:${RESET} ${BOLD}running macOS build + unit tests${RESET}\n"
+  if ! cargo build; then
+    printf "${RED}pre-push: macOS build failed. Push aborted.${RESET}\n"
+    exit 1
+  fi
+  if ! cargo test --all-targets; then
+    printf "${RED}pre-push: unit tests failed. Push aborted.${RESET}\n"
+    exit 1
+  fi
+else
+  printf "${CYAN}pre-push:${RESET} ${DIM}no src/unit changes — skipping macOS tests${RESET}\n"
+fi
+
+# Linux integration suite (Colima)
+if [ "$RUN_ALL" = true ] || [ "$HAS_LINUX_TESTS" = true ] || [ "$HAS_SRC" = true ]; then
+  printf "\n${CYAN}pre-push:${RESET} ${BOLD}running Linux suite (Colima)${RESET}\n"
+  if ! "$REPO_ROOT/scripts/test-linux.sh"; then
+    printf "${RED}pre-push: Linux suite failed. Push aborted.${RESET}\n"
+    exit 1
+  fi
+else
+  printf "${CYAN}pre-push:${RESET} ${DIM}no integration changes — skipping Linux suite${RESET}\n"
+fi
+
+# ─── Optional: cross-compile release binaries ───
+# Controlled by SENTINEL_BUILD_TARGETS env var. Set in your shell profile:
+#   export SENTINEL_BUILD_TARGETS="aarch64-unknown-linux-musl"
+#   export SENTINEL_BUILD_TARGETS="x86_64-unknown-linux-musl aarch64-unknown-linux-musl"
+#   export SENTINEL_BUILD_TARGETS="all"
+# Leave unset or empty to skip (default).
+BUILD_TARGETS="${SENTINEL_BUILD_TARGETS:-}"
+ALL_MUSL_TARGETS="x86_64-unknown-linux-musl aarch64-unknown-linux-musl"
+
+if [ -n "$BUILD_TARGETS" ] && [ "$HAS_DOCS_ONLY" != true ]; then
+  if [ "$BUILD_TARGETS" = "all" ]; then
+    BUILD_TARGETS="$ALL_MUSL_TARGETS"
+  fi
+
+  for target in $BUILD_TARGETS; do
+    printf "\n${CYAN}pre-push:${RESET} ${BOLD}building release binary: ${target}${RESET}\n"
+    if ! cargo zigbuild --release --locked --target "$target"; then
+      printf "${RED}pre-push: release build failed for ${target}. Push aborted.${RESET}\n"
+      exit 1
+    fi
+    BINARY="target/${target}/release/sentinel"
+    if [ -f "$BINARY" ]; then
+      SIZE=$(du -h "$BINARY" | cut -f1)
+      printf "${GREEN}pre-push: built ${BINARY} (${SIZE})${RESET}\n"
+    fi
+  done
+fi
+
+printf "\n${GREEN}${BOLD}pre-push: all selected tests passed${RESET}\n"

@@ -1,0 +1,5 @@
+# Default policy: deny by default (fail-closed).
+# For local development, use an explicit allow-all policy instead.
+version: "1"
+default_action: deny
+rules: []

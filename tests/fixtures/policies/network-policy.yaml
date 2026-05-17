@@ -1,0 +1,11 @@
+version: "1"
+default_action: allow
+rules:
+  - syscall: connect
+    action: allow
+    matches:
+      address: "127.0.0.0/8"
+  - syscall: connect
+    action: deny
+    matches:
+      address: "0.0.0.0/0"

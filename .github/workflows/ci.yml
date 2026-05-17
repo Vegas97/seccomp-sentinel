@@ -1,0 +1,243 @@
+# CI: Quality gates + cross-architecture release builds.
+#
+# Smart skip: when a push contains ONLY docs/meta files, expensive jobs
+# are skipped (same logic as the local pre-push hook). The detect-changes
+# gatekeeper job always runs so PR status checks resolve correctly.
+#
+# For PRs:
+#   - "opened"/"reopened" → diffs entire PR (base..head)
+#   - "synchronize"       → diffs only the NEW commits pushed
+# For pushes to main/master:
+#   - diffs only the new commits (before..sha)
+#
+# Quality gates are also enforced locally via git hooks (pre-commit,
+# pre-push) — see scripts/setup.sh.
+# Local krunvm testing covers aarch64 musl — see scripts/test-in-vm.sh.
+
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # ─── Gatekeeper: classify changed files ───
+  detect-changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine diff range and classify files
+        id: filter
+        run: |
+          # ── Resolve BASE and HEAD SHAs ──
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            case "${{ github.event.action }}" in
+              synchronize)
+                # New push to existing PR — diff only the new commits
+                BASE="${{ github.event.before }}"
+                HEAD="${{ github.event.after }}"
+                echo "mode=pr-sync (only new commits)"
+                ;;
+              *)
+                # opened / reopened — diff entire PR
+                BASE="${{ github.event.pull_request.base.sha }}"
+                HEAD="${{ github.event.pull_request.head.sha }}"
+                echo "mode=pr-full (entire PR)"
+                ;;
+            esac
+          else
+            # Push to main/master
+            BASE="${{ github.event.before }}"
+            HEAD="${{ github.sha }}"
+            echo "mode=push"
+          fi
+
+          echo "base=$BASE head=$HEAD"
+
+          # ── Get changed files ──
+          FILES=$(git diff --name-only "$BASE".."$HEAD" 2>/dev/null) || true
+
+          if [ -z "$FILES" ]; then
+            echo "No files detected or diff failed — running all jobs (fail-closed)"
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Changed files:"
+          echo "$FILES"
+
+          # ── Classify (mirrors .githooks/pre-push case logic) ──
+          CODE=false
+          while IFS= read -r f; do
+            case "$f" in
+              docs/*|*.md)                ;;   # docs
+              .github/*|LICENSE*|NOTICE*) ;;   # meta
+              Formula/*)                  ;;   # homebrew
+              *)  CODE=true; break ;;          # code — no need to check more
+            esac
+          done <<< "$FILES"
+
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          if [ "$CODE" = "false" ]; then
+            echo "Result: docs-only change — downstream jobs will skip"
+          else
+            echo "Result: code change detected — full CI will run"
+          fi
+
+  # ─── Quality: fmt + clippy + tests ───
+  quality:
+    name: Quality (${{ matrix.os }})
+    needs: detect-changes
+    if: needs.detect-changes.outputs.code == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-22.04
+          - ubuntu-24.04
+          - macos-latest   # Apple Silicon arm64 (macos-13 Intel deprecated)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-quality-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-${{ runner.arch }}-quality-
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --all-targets
+
+  # ─── Scenario tests (Linux-only, after quality) ───
+  scenarios:
+    name: Scenarios (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: [detect-changes, quality]
+    if: needs.detect-changes.outputs.code == 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-scenarios-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-scenarios-
+      - name: Build sentinel
+        run: cargo build
+      - name: Run scenario tests
+        run: bash tests/scenarios/run-all.sh
+
+  # ─── Release build verification ───
+  # CI builds gnu targets for fast verification. Static musl binaries are
+  # produced by the release workflow (release.yml, triggered on v* tags).
+  # Developers can also build musl locally via the pre-push hook with
+  # cargo-zigbuild:
+  #   export SENTINEL_BUILD_TARGETS="aarch64-unknown-linux-musl"
+  # See README § Local Release Builds.
+  build:
+    name: Build (${{ matrix.target }})
+    needs: detect-changes
+    if: needs.detect-changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+          - target: aarch64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-${{ matrix.target }}-
+      - name: Install zig
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.14.1
+      - name: Install cargo-zigbuild
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: cargo install cargo-zigbuild
+      - name: Build (native)
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: cargo build --release --target ${{ matrix.target }}
+      - name: Build (zigbuild)
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: cargo zigbuild --release --target ${{ matrix.target }}
+
+  # ─── Gate: single required status check for branch protection ───
+  # Aggregates all upstream job results. Fails if any required job
+  # failed or was skipped due to a dependency failure.
+  ci-status:
+    name: CI Status
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    if: always()
+    needs: [detect-changes, quality, scenarios, build]
+    steps:
+      - name: Check upstream results
+        run: |
+          echo "detect-changes: ${{ needs.detect-changes.result }}"
+          echo "quality:        ${{ needs.quality.result }}"
+          echo "scenarios:      ${{ needs.scenarios.result }}"
+          echo "build:          ${{ needs.build.result }}"
+
+          # docs-only changes skip quality/scenarios/build — that's OK
+          if [ "${{ needs.detect-changes.outputs.code }}" = "false" ]; then
+            echo "Docs-only change — skipped jobs are expected"
+            exit 0
+          fi
+
+          # For code changes, all jobs must succeed
+          failed=false
+          for job_result in \
+            "quality=${{ needs.quality.result }}" \
+            "scenarios=${{ needs.scenarios.result }}" \
+            "build=${{ needs.build.result }}"; do
+            name="${job_result%%=*}"
+            result="${job_result#*=}"
+            if [ "$result" != "success" ]; then
+              echo "::error::Job '$name' did not succeed (result: $result)"
+              failed=true
+            fi
+          done
+
+          if [ "$failed" = "true" ]; then
+            exit 1
+          fi
+
+          echo "All jobs passed"

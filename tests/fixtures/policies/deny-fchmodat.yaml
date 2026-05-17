@@ -1,0 +1,6 @@
+version: "1"
+default_action: allow
+rules:
+  # Blanket deny all fchmodat calls
+  - syscall: fchmodat
+    action: deny

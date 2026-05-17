@@ -1,0 +1,18 @@
+# Enforcement test policy: allows most operations but explicitly denies specific
+# file access. Used by stress tests that verify deny events are logged under load.
+version: "1"
+default_action: allow
+rules:
+  # Deny access to sensitive paths — these should produce deny log entries
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/etc/hostname"
+  - syscall: openat
+    action: deny
+    matches:
+      path: "/etc/shadow"
+
+  # Deny ptrace — should also produce deny log entries
+  - syscall: ptrace
+    action: deny

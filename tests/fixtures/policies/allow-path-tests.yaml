@@ -1,0 +1,55 @@
+version: "1"
+default_action: deny
+rules:
+  # execve allow rules — explicit binary paths
+  - syscall: execve
+    action: allow
+    matches:
+      binary: "/usr/local/bin/bun"
+  - syscall: execve
+    action: allow
+    matches:
+      binary: "/usr/local/bin/*"
+
+  # execveat — same binary matching
+  - syscall: execveat
+    action: allow
+    matches:
+      binary: "/usr/local/bin/bun"
+
+  # connect allow rules — CIDR and port
+  - syscall: connect
+    action: allow
+    matches:
+      address: "10.0.0.0/8"
+  - syscall: connect
+    action: allow
+    matches:
+      address: "127.0.0.0/8"
+
+  # bind allow rules — specific port
+  - syscall: bind
+    action: allow
+    matches:
+      port: 3000
+  - syscall: bind
+    action: allow
+    matches:
+      address: "0.0.0.0/0"
+      port: 9090
+
+  # openat allow rules — path glob
+  - syscall: openat
+    action: allow
+    matches:
+      path: "/app/*"
+  - syscall: openat
+    action: allow
+    matches:
+      path: "/tmp/*"
+
+  # mount allow rules — specific target path
+  - syscall: mount
+    action: allow
+    matches:
+      path: "/tmp/overlay"

@@ -1,0 +1,8 @@
+version: "1"
+default_action: deny
+rules:
+  # Allow listen only on the declared service port
+  - syscall: listen
+    action: allow
+    matches:
+      port: 3000

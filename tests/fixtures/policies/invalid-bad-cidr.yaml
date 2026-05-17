@@ -1,0 +1,8 @@
+# Invalid policy — bad CIDR notation for parser error testing
+version: "1"
+default_action: deny
+rules:
+  - syscall: connect
+    action: allow
+    matches:
+      address: "999.0.0.0/8"

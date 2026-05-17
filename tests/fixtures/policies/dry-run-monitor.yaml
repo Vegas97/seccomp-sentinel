@@ -1,0 +1,20 @@
+# Dry-run policy: logs everything, blocks nothing
+version: "1"
+default_action: log
+rules:
+  - syscall: connect
+    action: log
+    matches:
+      address: "169.254.169.254/32"
+  - syscall: execve
+    action: log
+    matches:
+      binary: "/bin/sh"
+  - syscall: openat
+    action: log
+    matches:
+      path: "/etc/shadow"
+  - syscall: ptrace
+    action: log
+  - syscall: mount
+    action: log

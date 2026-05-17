@@ -1,0 +1,13 @@
+version: "1"
+default_action: deny
+rules:
+  # Glob rules that produce ALLOW — if the glob is broken, these
+  # fall through to default deny, and the test fails.
+  - syscall: execve
+    action: allow
+    matches:
+      binary: "/usr/bin/python*"
+  - syscall: execve
+    action: allow
+    matches:
+      binary: "/usr/bin/apt*"

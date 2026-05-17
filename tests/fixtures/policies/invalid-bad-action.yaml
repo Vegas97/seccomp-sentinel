@@ -1,0 +1,6 @@
+# Invalid policy — bad action value
+version: "1"
+default_action: deny
+rules:
+  - syscall: connect
+    action: explode

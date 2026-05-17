@@ -1,0 +1,9 @@
+version: "1"
+default_action: allow
+rules:
+  - syscall: execve
+    action: allow
+    matches:
+      binary: "/bin/sh"
+  - syscall: execve
+    action: deny
