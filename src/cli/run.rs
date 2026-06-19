@@ -105,6 +105,54 @@ fn run_supervised(
     let landlock_block = policy.landlock.as_ref();
     let has_landlock_rules = has_landlock_rules(landlock_block);
 
+    // Pre-fork best-effort probe (T003): decide INSTALL vs DEGRADE in the PARENT
+    // before forking. The bare `landlock_create_ruleset(VERSION)` probe issues no
+    // `restrict_self` and creates no ruleset, so it does NOT Landlock the parent
+    // (ARCHITECTURE-CONTRACT §6.3-safe). Only probe when a block is actually
+    // present — a seccomp-only / busybox policy never touches Landlock.
+    //
+    // On a degrade (ENOSYS / disabled-at-boot) emit a structured
+    // `landlock_unavailable` warning and run Tier-0 — `openat` is NEVER re-added
+    // to the seccomp set (the decision type carries no seccomp mutation hook).
+    // The child only runs the builder when this decision says INSTALL, so the
+    // child's post-`restrict_self` `RestrictionStatus` is only a divergence guard.
+    let install_landlock = if has_landlock_rules {
+        match crate::landlock::probe_landlock_abi() {
+            crate::landlock::LandlockDecision::Install(abi) => {
+                if should_log(LogLevel::Info, log_level) {
+                    emit_log(
+                        &serde_json::to_string(&serde_json::json!({
+                            "event": "landlock_available",
+                            "abi": abi,
+                            "action": "install_ruleset",
+                        }))
+                        .unwrap_or_else(|_| {
+                            // intentional: best-effort startup log; never abort on a serialize miss
+                            String::from("{\"event\":\"landlock_available\"}")
+                        }),
+                    );
+                }
+                true
+            }
+            crate::landlock::LandlockDecision::Degrade(reason) => {
+                // Tier-0 fallback: warn and proceed with the existing
+                // (openat-free) seccomp set. NEVER re-arm openat.
+                if should_log(LogLevel::Warn, log_level) {
+                    let warning = crate::landlock::probe::landlock_unavailable_warning(reason);
+                    emit_log(&serde_json::to_string(&warning).unwrap_or_else(|_| {
+                        // intentional: best-effort warn; the degrade decision stands regardless
+                        String::from(
+                            "{\"event\":\"landlock_unavailable\",\"action\":\"tier0_fallback\"}",
+                        )
+                    }));
+                }
+                false
+            }
+        }
+    } else {
+        false
+    };
+
     let sock_pair = if has_syscalls {
         Some(UnixStream::pair()?)
     } else {
@@ -219,12 +267,16 @@ fn run_supervised(
         // restricts the calling thread irrevocably and is NEVER reached on the
         // parent path (ARCHITECTURE-CONTRACT §6.3). Gated by `has_landlock_rules`
         // INDEPENDENTLY of `has_syscalls` so it runs even when the seccomp set is
-        // empty (the Tier-0 Bun case). Post-fork: async-signal-safe, no logging,
-        // `_exit` on failure — fail-closed at startup. Install-vs-degrade is
-        // decided pre-fork (T003 probe), so the child should only ever observe
+        // empty (the Tier-0 Bun case), AND by `install_landlock` — the pre-fork
+        // probe's INSTALL decision. On a probe DEGRADE (ENOSYS / disabled-at-boot)
+        // `install_landlock` is false, so the child skips the builder entirely and
+        // runs Tier-0 (the parent already emitted the structured warning) — the
+        // openat-free seccomp set is untouched. Post-fork: async-signal-safe, no
+        // logging, `_exit` on failure — fail-closed at startup. Because the
+        // INSTALL path is pre-decided, the child should only ever observe
         // `Enforced`; a degrade or error reaching here is a divergence guard.
         #[cfg(target_os = "linux")]
-        if has_landlock_rules {
+        if has_landlock_rules && install_landlock {
             match landlock_block.map(crate::landlock::build_and_restrict) {
                 Some(Ok(crate::landlock::LandlockOutcome::Enforced)) => {}
                 _other => {

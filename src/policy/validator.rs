@@ -30,7 +30,10 @@ fn valid_fields_for_syscall(syscall: &str) -> &'static [&'static str] {
 /// Validate a parsed policy for semantic correctness.
 ///
 /// Checks:
-/// - `version` must be `"1"`
+/// - `version` must be `"1"` (seccomp-only) or `"2"` (adds the optional
+///   `landlock` block); any other value (e.g. `"3"`, `"99"`) is rejected.
+/// - A `landlock` block REQUIRES `version:"2"` (cross-field rule). The block is
+///   optional under `"2"`; present under `"1"` it is a contract violation.
 /// - All `address` fields must be valid CIDR notation (parsed by `ipnet`)
 /// - All `path` and `binary` fields must be valid glob patterns
 /// - All match fields must be valid for the rule's syscall (semantic lint)
@@ -39,10 +42,23 @@ fn valid_fields_for_syscall(syscall: &str) -> &'static [&'static str] {
 ///
 /// Returns a descriptive error for the first validation failure found.
 pub fn validate_policy(policy: &Policy) -> Result<(), Box<dyn std::error::Error>> {
-    // Version check
-    if policy.version != "1" {
+    // Version check: accept the known set {"1","2"}; reject unknown high versions
+    // (e.g. "3") rather than silently accepting them (fail-closed at startup).
+    match policy.version.as_str() {
+        "1" | "2" => {}
+        other => {
+            return Err(
+                format!("unsupported policy version {other:?} (expected \"1\" or \"2\")").into(),
+            );
+        }
+    }
+
+    // Cross-field rule: a Landlock block requires version:"2". A block under
+    // version:"1" is a contract violation (the seccomp-only schema has no
+    // landlock concept) and is rejected, not silently honored.
+    if policy.landlock.is_some() && policy.version != "2" {
         return Err(format!(
-            "unsupported policy version {:?} (expected \"1\")",
+            "a landlock block requires policy version \"2\" (found version {:?})",
             policy.version
         )
         .into());

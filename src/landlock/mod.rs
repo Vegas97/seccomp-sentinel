@@ -27,9 +27,11 @@
 
 pub mod builder;
 pub mod error;
+pub mod probe;
 
-pub use builder::{build_and_restrict, LandlockOutcome};
+pub use builder::{build_and_restrict, DegradeReason, LandlockOutcome};
 pub use error::LandlockError;
+pub use probe::{probe_landlock_abi, LandlockDecision};
 
 use serde::{Deserialize, Serialize};
 
