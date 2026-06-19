@@ -1,0 +1,24 @@
+{
+	"_comment": "FROZEN cross-repo contract seed (Phase 3 T003). The coarse-grant Landlock model for a standard Bun service, serialized via LandlockBlockSchema (src/shield/sentinel-schema.ts). Phase 5 (Hive) asserts its emitter deep-equals this; Phase 4 (sentinel, da-nang) asserts its Rust parser accepts these exact bytes. Keep in sync with src/shield/landlock-model.ts (COARSE_GRANT_MODEL) + the ADR. Changing it requires a HANDOFF escalation per ARCHITECTURE-CONTRACT preamble. Grants real-fs subtrees only: no /proc or /sys (pseudo-fs, no grant needed), no /etc or /dev as a ROOT (never-grant — only narrow files under them), no wildcards.",
+	"abi": 6,
+	"handled_access_fs": [
+		"read_file",
+		"read_dir",
+		"write_file",
+		"make_reg",
+		"remove_file",
+		"truncate"
+	],
+	"grants": [
+		{ "path": "/usr", "access": ["read_file", "read_dir"] },
+		{ "path": "/lib", "access": ["read_file", "read_dir"] },
+		{ "path": "/app", "access": ["read_file", "read_dir"] },
+		{ "path": "/etc/localtime", "access": ["read_file"] },
+		{ "path": "/etc/ld-musl-aarch64.path", "access": ["read_file"] },
+		{ "path": "/dev/urandom", "access": ["read_file"] },
+		{
+			"path": "/tmp",
+			"access": ["read_file", "read_dir", "write_file", "make_reg", "remove_file", "truncate"]
+		}
+	]
+}
