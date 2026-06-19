@@ -17,6 +17,21 @@ pub fn validate_pid(pid: u32) -> Result<i32, &'static str> {
     i32::try_from(pid).map_err(|_| "PID exceeds i32::MAX — possible namespace overflow")
 }
 
+/// Whether the parsed policy carries a Landlock ruleset to apply.
+///
+/// `true` iff the `landlock` block is present **and** has at least one grant.
+/// This gate is **parallel to and independent of** `has_syscalls`: after the
+/// Tier-0 change a real Bun service has an empty seccomp set (`openat` dropped),
+/// so `has_syscalls == false` — yet the Landlock ruleset must still be applied
+/// in the forked child. Never chained under `has_syscalls`.
+///
+/// An empty-`grants` block is a no-op (the builder would install nothing), so it
+/// gates **off** to keep the child's lifecycle identical to the seccomp-only
+/// path. Absent block → `None` → off (busybox / seccomp-only regression case).
+pub fn has_landlock_rules(landlock: Option<&crate::landlock::LandlockBlock>) -> bool {
+    matches!(landlock, Some(block) if !block.grants.is_empty())
+}
+
 /// Run sentinel with the given CLI arguments and execution mode.
 ///
 /// Loads and validates the policy, then dispatches to the platform-specific
@@ -82,6 +97,13 @@ fn run_supervised(
     // With no rules (e.g. deny-all), the seccomp filter would block sendmsg,
     // preventing SCM_RIGHTS fd passing from child to parent.
     let has_syscalls = !syscalls.is_empty();
+
+    // Parallel to (and INDEPENDENT of) `has_syscalls`: after the Tier-0 change a
+    // real Bun service has an empty seccomp set, but the Landlock ruleset must
+    // still be applied in the forked child. Threaded from the same policy parse;
+    // applied to the CHILD only (ARCHITECTURE-CONTRACT §6.3), never the parent.
+    let landlock_block = policy.landlock.as_ref();
+    let has_landlock_rules = has_landlock_rules(landlock_block);
 
     let sock_pair = if has_syscalls {
         Some(UnixStream::pair()?)
@@ -189,6 +211,32 @@ fn run_supervised(
                 unsafe { libc::_exit(1) };
             }
             drop(barrier_read);
+        }
+
+        // Apply the Landlock ruleset to THIS forked child — AFTER the seccomp
+        // install (above, gated by `has_syscalls`) and BEFORE `execvp`, so the
+        // future Bun process is in-kernel confined. CHILD-only: `restrict_self`
+        // restricts the calling thread irrevocably and is NEVER reached on the
+        // parent path (ARCHITECTURE-CONTRACT §6.3). Gated by `has_landlock_rules`
+        // INDEPENDENTLY of `has_syscalls` so it runs even when the seccomp set is
+        // empty (the Tier-0 Bun case). Post-fork: async-signal-safe, no logging,
+        // `_exit` on failure — fail-closed at startup. Install-vs-degrade is
+        // decided pre-fork (T003 probe), so the child should only ever observe
+        // `Enforced`; a degrade or error reaching here is a divergence guard.
+        #[cfg(target_os = "linux")]
+        if has_landlock_rules {
+            match landlock_block.map(crate::landlock::build_and_restrict) {
+                Some(Ok(crate::landlock::LandlockOutcome::Enforced)) => {}
+                _other => {
+                    // intentional: async-signal-safe fail-closed in post-fork child
+                    let _ = std::io::Write::write_all(
+                        // intentional: async-signal-safe fail-closed in post-fork child
+                        &mut std::io::stderr(),
+                        b"sentinel: landlock restrict failed - aborting child\n",
+                    );
+                    unsafe { libc::_exit(1) };
+                }
+            }
         }
 
         // Exec the command — on failure, _exit (never return after fork)
