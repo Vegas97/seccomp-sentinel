@@ -8,6 +8,13 @@ use crate::cli::args::Cli;
 use crate::policy::mode::ExecutionMode;
 use crate::policy::parser::load_policy;
 
+/// Serializes the normal-path SIGKILL so two concurrent draining workers (B-2)
+/// cannot SIGKILL a recycled PID. Held only around `kill_process` and the
+/// following best-effort `deny_syscall` in the normal-path `Action::Kill` arm
+/// of `dispatch_with_responder`. The B-1 post-handler branch never kills, so it
+/// needs no guard. Harmless on the serial path (single contender) and in tests.
+static KILL_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Validate that a u32 PID fits in the i32 range required by POSIX APIs.
 ///
 /// Linux PIDs are always positive i32 values. A u32 PID above `i32::MAX`
@@ -56,13 +63,15 @@ fn run_supervised(
     use crate::logging::schema::{LogEvent, LogEventType};
     use crate::supervisor::event_loop::SupervisorLoop;
     use crate::supervisor::pid1::{install_signal_handlers, wait_for_child_exit};
+    use crate::supervisor::response::SeccompNotif;
+    use crate::supervisor::worker_pool::{spawn_worker_pool, WorkerPoolCtx};
     use std::ffi::CString;
     use std::io::{Read, Write};
     use std::os::fd::{AsRawFd as _, FromRawFd};
 
     use std::os::unix::net::UnixStream;
     use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
-    use std::sync::Arc;
+    use std::sync::{mpsc, Arc, Mutex};
 
     // Determine syscall numbers to intercept based on policy rules
     let syscalls = collect_syscall_numbers(policy)?;
@@ -278,35 +287,94 @@ fn run_supervised(
         drop(bw);
     }
 
+    // B-2 concurrent-draining gate. Unset or `1` = today's PROVEN serial path
+    // (byte-identical). `>= 2` = the new worker pool. Parsed value is clamped to
+    // a sane 1..=128 range; anything unparseable falls back to the serial path.
+    let num_workers: usize = std::env::var("HIVE_SENTINEL_WORKERS")
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(1)
+        .clamp(1, 128);
+
     // Run supervisor loop
     if let Some(ref mut supervisor) = supervisor {
         if let Some(ref fd) = notify_fd {
             let raw_fd = fd.as_raw_fd();
-            let policy_ref = policy.clone();
 
-            // The event loop runs until the child exits (notify fd closes → EPOLLHUP)
-            // or the shutdown flag is set.
-            if let Err(e) = supervisor.run_with_shutdown(&shutdown, |notif| {
-                dispatch_notification(
-                    notif,
-                    raw_fd,
-                    &policy_ref,
+            if num_workers == 1 {
+                // ── SERIAL PATH (default) — byte-identical to pre-B-2 ──────────
+                let policy_ref = policy.clone();
+
+                // The event loop runs until the child exits (notify fd closes → EPOLLHUP)
+                // or the shutdown flag is set.
+                if let Err(e) = supervisor.run_with_shutdown(&shutdown, |notif| {
+                    dispatch_notification(
+                        notif,
+                        raw_fd,
+                        &policy_ref,
+                        mode,
+                        log_level,
+                        alert_mode,
+                        &alert_client,
+                        &counters,
+                    );
+                    Ok(())
+                }) {
+                    // intentional: supervisor error is logged below as a SupervisorError event
+                    if should_log(LogLevel::Warn, log_level) {
+                        let log_event =
+                            LogEvent::new(LogLevel::Warn, LogEventType::SupervisorError)
+                                .with_details(serde_json::json!({
+                                    "error": e.to_string()
+                                }));
+                        if let Ok(json) = serde_json::to_string(&log_event) {
+                            emit_log(&json);
+                        }
+                    }
+                }
+            } else {
+                // ── POOL PATH (B-2, HIVE_SENTINEL_WORKERS >= 2) ────────────────
+                // The receiver (run_with_pool) owns NOTIF_RECV and pushes into an
+                // UNBOUNDED channel; the worker pool drains it concurrently.
+                let ctx = WorkerPoolCtx {
+                    notify_fd: raw_fd,
+                    policy: Arc::new(policy.clone()),
                     mode,
                     log_level,
                     alert_mode,
-                    &alert_client,
-                    &counters,
-                );
-                Ok(())
-            }) {
-                if should_log(LogLevel::Warn, log_level) {
-                    let log_event = LogEvent::new(LogLevel::Warn, LogEventType::SupervisorError)
-                        .with_details(serde_json::json!({
-                            "error": e.to_string()
-                        }));
-                    if let Ok(json) = serde_json::to_string(&log_event) {
-                        emit_log(&json);
+                    // AlertClient is not Clone; move it into the Arc. Its last
+                    // by-value use (the startup-alert `send`) already ran above.
+                    alert_client: Arc::new(alert_client),
+                    counters: counters.clone(),
+                };
+                let (sender, receiver) = mpsc::channel::<SeccompNotif>();
+                let rx = Arc::new(Mutex::new(receiver));
+                let workers = spawn_worker_pool(num_workers, rx, ctx);
+
+                // The receiver loop runs until the child exits (notify fd closes →
+                // EPOLLHUP) or the shutdown flag is set. `sender` is moved in and
+                // dropped on return, which lets every worker's `recv` return Err.
+                if let Err(e) = supervisor.run_with_pool(&shutdown, sender) {
+                    // intentional: supervisor error is logged below as a SupervisorError event
+                    if should_log(LogLevel::Warn, log_level) {
+                        let log_event =
+                            LogEvent::new(LogLevel::Warn, LogEventType::SupervisorError)
+                                .with_details(serde_json::json!({
+                                    "error": e.to_string()
+                                }));
+                        if let Ok(json) = serde_json::to_string(&log_event) {
+                            emit_log(&json);
+                        }
                     }
+                }
+
+                // (Blocker #2) Join EVERY worker BEFORE the notify fd is closed
+                // below (drop(supervisor) closes epoll_fd; drop(notify_fd) closes
+                // the kernel notify fd that workers NOTIF_SEND through). The sender
+                // was already dropped on run_with_pool's return, so each worker's
+                // `recv` returns Err and its loop breaks — join() terminates.
+                for w in workers {
+                    let _ = w.join(); // intentional: a panicked worker must not abort the join sweep — every handle is still drained so the notify fd is safe to close
                 }
             }
         }
@@ -344,7 +412,7 @@ fn run_supervised(
 /// policy, sends the allow/deny response, and logs the decision.
 #[cfg(target_os = "linux")]
 #[allow(clippy::too_many_arguments)]
-fn dispatch_notification(
+pub(crate) fn dispatch_notification(
     notif: &crate::supervisor::response::SeccompNotif,
     notify_fd: std::os::unix::io::RawFd,
     policy: &crate::policy::schema::Policy,
@@ -545,26 +613,67 @@ pub fn dispatch_with_responder(
     // per kernel docs — detects exec/exit between the memory read and the response.
     // The pre-handler check above is an optimization; this check is the security gate.
     if !responder.validate_post(notify_fd, notif.id) {
-        if should_log(LogLevel::Warn, log_level) {
-            let log_event = LogEvent::new(LogLevel::Warn, LogEventType::ToctouFailure)
-                .with_pid(notif.pid)
-                .with_action(Action::Deny)
-                .with_details(serde_json::json!({
-                    "error": "post-handler TOCTOU: notification expired after memory read",
-                    "original_action": format!("{:?}", pm.action)
-                }));
-            if let Some(name) = syscall_name {
-                let log_event = log_event.with_syscall(name);
-                if let Ok(json) = serde_json::to_string(&log_event) {
-                    emit_log(&json);
+        // B-1 verdict-aware TOCTOU (was: unconditional fail-closed EPERM).
+        //
+        // A post-handler validation failure means the notification id is no longer
+        // valid — the target exited/exec'd, OR its identity could not be confirmed
+        // (e.g. a pidfd_open false-negative on a worker thread under burst). Fail
+        // CLOSED only for verdicts that BLOCK (Deny/Kill). For permissive verdicts
+        // (Allow/Log) the syscall was going to be allowed anyway, so injecting EPERM
+        // here is a *spurious* denial — it is what crashes callers like Bun's parallel
+        // module resolver ("EPERM reading .../index.js"). continue_syscall on a
+        // genuinely-stale id is a harmless no-op (ENOENT swallowed); on a still-valid
+        // id it correctly completes the syscall.
+        //
+        // We deliberately do NOT kill_process here even for Kill: validate_post has no
+        // pidfd pin, so the PID may be recycled and SIGKILL could hit the wrong
+        // process. deny (a no-op on a stale id) is sufficient fail-closed behavior.
+        match pm.action {
+            Action::Allow | Action::Log => {
+                if should_log(LogLevel::Info, log_level) {
+                    let log_event = LogEvent::new(LogLevel::Info, LogEventType::ToctouFailure)
+                        .with_pid(notif.pid)
+                        .with_action(pm.action)
+                        .with_details(serde_json::json!({
+                            "note": "post-handler TOCTOU expiry on permissive verdict — continuing, not EPERM (B-1)",
+                            "verdict": format!("{:?}", pm.action)
+                        }));
+                    if let Some(name) = syscall_name {
+                        let log_event = log_event.with_syscall(name);
+                        if let Ok(json) = serde_json::to_string(&log_event) {
+                            emit_log(&json);
+                        }
+                    } else if let Ok(json) = serde_json::to_string(&log_event) {
+                        emit_log(&json);
+                    }
                 }
-            } else if let Ok(json) = serde_json::to_string(&log_event) {
-                emit_log(&json);
+                let _ = responder.continue_syscall(notify_fd, notif.id); // best-effort; no-op on a stale id
+                counters.increment_allowed();
+                return;
+            }
+            Action::Deny | Action::Kill => {
+                if should_log(LogLevel::Warn, log_level) {
+                    let log_event = LogEvent::new(LogLevel::Warn, LogEventType::ToctouFailure)
+                        .with_pid(notif.pid)
+                        .with_action(Action::Deny)
+                        .with_details(serde_json::json!({
+                            "error": "post-handler TOCTOU: notification expired after memory read",
+                            "original_action": format!("{:?}", pm.action)
+                        }));
+                    if let Some(name) = syscall_name {
+                        let log_event = log_event.with_syscall(name);
+                        if let Ok(json) = serde_json::to_string(&log_event) {
+                            emit_log(&json);
+                        }
+                    } else if let Ok(json) = serde_json::to_string(&log_event) {
+                        emit_log(&json);
+                    }
+                }
+                let _ = responder.deny_syscall(notify_fd, notif.id, libc::EPERM); // intentional: fail-closed TOCTOU deny
+                counters.increment_denied();
+                return;
             }
         }
-        let _ = responder.deny_syscall(notify_fd, notif.id, libc::EPERM); // intentional: fail-closed TOCTOU deny
-        counters.increment_denied();
-        return;
     }
 
     // Send response based on policy decision
@@ -596,8 +705,19 @@ pub fn dispatch_with_responder(
             // is reliably killable by SIGKILL; the pending notification then
             // becomes moot and the later best-effort response may fail with
             // ENOENT (already swallowed in `send_response`).
-            responder.kill_process(pid_i32); // SIGKILL while child still suspended
-            let _ = responder.deny_syscall(notify_fd, notif.id, libc::EPERM); // intentional: best-effort cleanup after kill; ok if ENOENT (child already gone)
+            {
+                // (Blocker #1) Serialize SIGKILL vs PID-recycle across pool
+                // workers: two concurrent workers must not SIGKILL a recycled
+                // PID. Guard held only around the kill + its best-effort cleanup
+                // deny (which resumes the suspended child). No-op cost on the
+                // serial path. Recover from poisoning (a worker panicking while
+                // holding the guard) instead of panicking: the guarded data is
+                // (), so the lock state itself is always safe to take over.
+                let _kill_guard = KILL_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+                responder.kill_process(pid_i32); // SIGKILL while child still suspended
+                let _ = responder.deny_syscall(notify_fd, notif.id, libc::EPERM);
+                // intentional: best-effort cleanup after kill; ok if ENOENT (child already gone)
+            }
             counters.increment_killed();
         }
     }

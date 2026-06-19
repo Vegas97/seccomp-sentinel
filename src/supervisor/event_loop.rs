@@ -209,6 +209,69 @@ impl SupervisorLoop {
             }
         }
     }
+
+    /// Run the receiver loop for the concurrent-draining worker pool (B-2).
+    ///
+    /// Identical epoll/recv loop to [`Self::run_with_shutdown`], but instead of
+    /// calling an inline handler it hands each received notification to a worker
+    /// pool via the unbounded mpsc `sender`. This thread does ONLY the
+    /// `NOTIF_RECV` ioctl + a non-blocking `send` — it must never block, or the
+    /// kernel notification queue backs up and notifications expire (the exact
+    /// cold-start failure B-2 exists to fix).
+    ///
+    /// Exactly-once: this is the sole `recv_notif` (NOTIF_RECV) site, so each
+    /// notification id is received once and FIFO-delivered to exactly one worker.
+    ///
+    /// `sender.send(notif)` MOVES the owned notification (no clone). A send error
+    /// means every receiver has been dropped (the pool is torn down) — that is a
+    /// clean shutdown, so we return `Ok(())` rather than surfacing an error.
+    ///
+    /// Gated OFF by default: only reached when `HIVE_SENTINEL_WORKERS >= 2`. With
+    /// the var unset or `1`, the proven serial [`Self::run_with_shutdown`] path
+    /// runs instead, byte-identical to today.
+    pub fn run_with_pool(
+        &mut self,
+        shutdown: &Arc<AtomicBool>,
+        sender: std::sync::mpsc::Sender<SeccompNotif>,
+    ) -> std::io::Result<()> {
+        let mut events = [libc::epoll_event { events: 0, u64: 0 }; 64];
+        loop {
+            if shutdown.load(Ordering::SeqCst) {
+                return Ok(());
+            }
+
+            let nfds = unsafe { libc::epoll_wait(self.epoll_fd, events.as_mut_ptr(), 64, 100) };
+            if nfds < 0 {
+                let err = std::io::Error::last_os_error();
+                if err.raw_os_error() == Some(libc::EINTR) {
+                    continue;
+                }
+                return Err(err);
+            }
+            if nfds == 0 {
+                // Timeout — check shutdown and loop
+                continue;
+            }
+
+            for event in events.iter().take(nfds as usize) {
+                // Check for HUP/ERR (fd closed)
+                if event.events & (libc::EPOLLHUP | libc::EPOLLERR) as u32 != 0 {
+                    return Ok(());
+                }
+
+                let notif = match self.recv_notif() {
+                    Ok(n) => n,
+                    Err(e) if e.raw_os_error() == Some(libc::EAGAIN) => continue,
+                    Err(e) => return Err(e),
+                };
+                // MOVE the owned notif into the pool. Err => all workers gone
+                // (pool torn down) => clean shutdown.
+                if sender.send(notif).is_err() {
+                    return Ok(());
+                }
+            }
+        }
+    }
 }
 
 #[cfg(target_os = "linux")]

@@ -9,7 +9,7 @@
 /// Production code uses `RealResponder` which delegates to the actual kernel
 /// ioctls and /proc validation. Tests inject a `MockResponder` to verify
 /// every code path in the dispatch function.
-pub trait Responder {
+pub trait Responder: Send + Sync {
     /// Allow the intercepted syscall to execute in the kernel.
     fn continue_syscall(&self, notify_fd: i32, id: u64) -> std::io::Result<()>;
 

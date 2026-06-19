@@ -8,8 +8,7 @@
 //!
 //! Tier 1 (pure logic): runs on macOS + Linux.
 
-use std::cell::RefCell;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use sentinel::alert::client::AlertClient;
 use sentinel::cli::run::dispatch_with_responder;
@@ -32,21 +31,21 @@ enum ResponseCall {
 }
 
 struct MockResponder {
-    continue_result: RefCell<std::io::Result<()>>,
-    deny_result: RefCell<std::io::Result<()>>,
+    continue_result: Mutex<std::io::Result<()>>,
+    deny_result: Mutex<std::io::Result<()>>,
     pre_toctou: bool,
     post_toctou: bool,
-    calls: RefCell<Vec<ResponseCall>>,
+    calls: Mutex<Vec<ResponseCall>>,
 }
 
 impl MockResponder {
     fn new() -> Self {
         Self {
-            continue_result: RefCell::new(Ok(())),
-            deny_result: RefCell::new(Ok(())),
+            continue_result: Mutex::new(Ok(())),
+            deny_result: Mutex::new(Ok(())),
             pre_toctou: true,
             post_toctou: true,
-            calls: RefCell::new(Vec::new()),
+            calls: Mutex::new(Vec::new()),
         }
     }
 
@@ -61,22 +60,23 @@ impl MockResponder {
     }
 
     fn with_continue_error(self) -> Self {
-        *self.continue_result.borrow_mut() = Err(std::io::Error::other("mock error"));
+        *self.continue_result.lock().unwrap() = Err(std::io::Error::other("mock error"));
         self
     }
 
     fn with_deny_error(self) -> Self {
-        *self.deny_result.borrow_mut() = Err(std::io::Error::other("mock error"));
+        *self.deny_result.lock().unwrap() = Err(std::io::Error::other("mock error"));
         self
     }
 
     fn calls(&self) -> Vec<ResponseCall> {
-        self.calls.borrow().clone()
+        self.calls.lock().unwrap().clone()
     }
 
     fn deny_count(&self) -> usize {
         self.calls
-            .borrow()
+            .lock()
+            .unwrap()
             .iter()
             .filter(|c| matches!(c, ResponseCall::Deny(_, _)))
             .count()
@@ -84,7 +84,8 @@ impl MockResponder {
 
     fn continue_count(&self) -> usize {
         self.calls
-            .borrow()
+            .lock()
+            .unwrap()
             .iter()
             .filter(|c| matches!(c, ResponseCall::Continue(_)))
             .count()
@@ -92,7 +93,8 @@ impl MockResponder {
 
     fn kill_count(&self) -> usize {
         self.calls
-            .borrow()
+            .lock()
+            .unwrap()
             .iter()
             .filter(|c| matches!(c, ResponseCall::Kill(_)))
             .count()
@@ -101,14 +103,17 @@ impl MockResponder {
 
 impl Responder for MockResponder {
     fn continue_syscall(&self, _notify_fd: i32, id: u64) -> std::io::Result<()> {
-        self.calls.borrow_mut().push(ResponseCall::Continue(id));
+        self.calls.lock().unwrap().push(ResponseCall::Continue(id));
         // Take the result, replace with Ok(()) for subsequent calls
-        self.continue_result.replace(Ok(()))
+        std::mem::replace(&mut *self.continue_result.lock().unwrap(), Ok(()))
     }
 
     fn deny_syscall(&self, _notify_fd: i32, id: u64, errno: i32) -> std::io::Result<()> {
-        self.calls.borrow_mut().push(ResponseCall::Deny(id, errno));
-        self.deny_result.replace(Ok(()))
+        self.calls
+            .lock()
+            .unwrap()
+            .push(ResponseCall::Deny(id, errno));
+        std::mem::replace(&mut *self.deny_result.lock().unwrap(), Ok(()))
     }
 
     fn validate_pre(&self, _pid: i32, _notify_fd: i32, _id: u64) -> bool {
@@ -120,7 +125,7 @@ impl Responder for MockResponder {
     }
 
     fn kill_process(&self, pid: i32) {
-        self.calls.borrow_mut().push(ResponseCall::Kill(pid));
+        self.calls.lock().unwrap().push(ResponseCall::Kill(pid));
     }
 }
 

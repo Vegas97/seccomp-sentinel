@@ -27,7 +27,7 @@
 //!      BEFORE `deny_syscall` (which resumes the child). The MockResponder
 //!      records call order, so "kill before resume" is asserted deterministically.
 
-use std::cell::RefCell;
+use std::sync::Mutex;
 
 use sentinel::alert::client::AlertClient;
 use sentinel::alert::AlertMode;
@@ -73,27 +73,27 @@ enum ResponseCall {
 }
 
 struct MockResponder {
-    calls: RefCell<Vec<ResponseCall>>,
+    calls: Mutex<Vec<ResponseCall>>,
 }
 
 impl MockResponder {
     fn new() -> Self {
         Self {
-            calls: RefCell::new(Vec::new()),
+            calls: Mutex::new(Vec::new()),
         }
     }
     fn calls(&self) -> Vec<ResponseCall> {
-        self.calls.borrow().clone()
+        self.calls.lock().unwrap().clone()
     }
 }
 
 impl Responder for MockResponder {
     fn continue_syscall(&self, _notify_fd: i32, _id: u64) -> std::io::Result<()> {
-        self.calls.borrow_mut().push(ResponseCall::Continue);
+        self.calls.lock().unwrap().push(ResponseCall::Continue);
         Ok(())
     }
     fn deny_syscall(&self, _notify_fd: i32, _id: u64, _errno: i32) -> std::io::Result<()> {
-        self.calls.borrow_mut().push(ResponseCall::Deny);
+        self.calls.lock().unwrap().push(ResponseCall::Deny);
         Ok(())
     }
     fn validate_pre(&self, _pid: i32, _notify_fd: i32, _id: u64) -> bool {
@@ -103,7 +103,7 @@ impl Responder for MockResponder {
         true
     }
     fn kill_process(&self, _pid: i32) {
-        self.calls.borrow_mut().push(ResponseCall::Kill);
+        self.calls.lock().unwrap().push(ResponseCall::Kill);
     }
 }
 
