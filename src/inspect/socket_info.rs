@@ -16,6 +16,10 @@
 /// 3. Scan `/proc/{pid}/net/tcp` and `/proc/{pid}/net/tcp6` for that inode
 /// 4. Extract the local port from the matching entry
 pub fn lookup_bound_port(pid: u32, fd: u64) -> std::io::Result<Option<u16>> {
+    // MUST NOT be Landlocked — see ARCHITECTURE-CONTRACT §6.3. This runs on the
+    // PARENT/supervisor path, which reads `/proc/{pid}/fd` and `/proc/{pid}/net`
+    // to resolve a listening socket's bound port. Landlocking the parent would
+    // break these reads.
     let link_path = format!("/proc/{pid}/fd/{fd}");
     let target = match std::fs::read_link(&link_path) {
         Ok(t) => t.to_string_lossy().into_owned(),

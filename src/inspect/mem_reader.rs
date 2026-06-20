@@ -21,6 +21,10 @@ impl MemReader {
     /// Returns an error if the process does not exist (`ESRCH`/`ENOENT`),
     /// or if permission is denied (`EACCES`).
     pub fn new(pid: Pid) -> std::io::Result<Self> {
+        // MUST NOT be Landlocked — see ARCHITECTURE-CONTRACT §6.3. This runs on
+        // the PARENT/supervisor path, which self-opens `/proc/<pid>/mem` to read
+        // syscall args. Landlocking the parent would break this read and cripple
+        // enforcement of the remaining monitored syscalls.
         let path = format!("/proc/{}/mem", pid);
         let file = File::open(&path)?;
         Ok(Self { file, pid })

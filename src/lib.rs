@@ -9,6 +9,7 @@ pub mod cli;
 pub mod handlers;
 pub mod health;
 pub mod inspect;
+pub mod landlock;
 pub mod logging;
 pub mod policy;
 pub mod seccomp;

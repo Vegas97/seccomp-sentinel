@@ -49,6 +49,11 @@ impl std::error::Error for AlertError {}
 /// Returns `Ok(())` on success (2xx) or `Err(AlertError)` when all retries
 /// are exhausted.
 pub fn send_with_retry(url: &str, body: &str, config: &RetryConfig) -> Result<(), AlertError> {
+    // MUST NOT be Landlocked — see ARCHITECTURE-CONTRACT §6.3. This runs on the
+    // PARENT/supervisor path, which performs outbound HTTP egress to deliver
+    // alerts. Landlocking the parent would not block network syscalls (Landlock
+    // is filesystem-only) but the parent must remain entirely unrestricted so
+    // its enforcement machinery keeps working.
     let total_attempts = config.max_retries.saturating_add(1);
     let mut last_error = String::new();
 

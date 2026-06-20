@@ -197,6 +197,7 @@ fn test_listen_validator_accepts_port() {
                 compiled_binary: None,
             }),
         }],
+        landlock: None,
     };
     assert!(validate_policy(&policy).is_ok());
 }
@@ -227,6 +228,7 @@ fn test_listen_validator_rejects_path() {
                 compiled_binary: None,
             }),
         }],
+        landlock: None,
     };
     let err = validate_policy(&policy).unwrap_err();
     assert!(err.to_string().contains("does not support 'path'"));

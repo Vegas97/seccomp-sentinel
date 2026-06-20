@@ -19,6 +19,14 @@ glob = "0.3"
 ipnet = "2"
 chrono = { version = "0.4", features = ["serde"] }
 
+# Landlock is a Linux-only LSM. The crate references Linux-only libc symbols
+# (`prctl`, `PR_SET_NO_NEW_PRIVS`), so it is declared target-specific to keep the
+# macOS dev build (which runs the cargo gates against the non-Linux stub path)
+# compiling cleanly. The real enforcement path is gated behind
+# `#[cfg(target_os = "linux")]`; `cargo zigbuild` proves the Linux path compiles.
+[target.'cfg(target_os = "linux")'.dependencies]
+landlock = "0.4.5"
+
 [profile.release]
 lto = true
 codegen-units = 1

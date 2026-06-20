@@ -17,6 +17,7 @@ fn policy_with_rule(syscall: &str, matches: Matches) -> Policy {
             action: Action::Deny,
             matches: Some(matches),
         }],
+        landlock: None,
     };
     sentinel::policy::schema::compile_policy(&mut policy);
     policy

@@ -29,13 +29,21 @@ fn default_deny() -> Action {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Policy {
-    /// Schema version — must be "1".
+    /// Schema version — `"1"` (seccomp-only) or `"2"` (adds the optional
+    /// `landlock` block; version-gating handled by the validator / T003).
     pub version: String,
     /// Action when no rule matches. Defaults to deny (fail-closed).
     #[serde(default = "default_deny")]
     pub default_action: Action,
     /// Ordered list of rules. First match wins.
     pub rules: Vec<Rule>,
+    /// Optional Phase-4 coarse-grant Landlock block (`version:"2"`). Absent for
+    /// every busybox / seccomp-only policy → `None` → `has_landlock_rules` is
+    /// false → the Landlock builder is a no-op (regression-safe). The forked
+    /// child consumes this in `run_supervised`; it is NEVER applied to the
+    /// parent (ARCHITECTURE-CONTRACT §6.3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landlock: Option<crate::landlock::LandlockBlock>,
 }
 
 /// A single policy rule binding a syscall to an action with optional match criteria.

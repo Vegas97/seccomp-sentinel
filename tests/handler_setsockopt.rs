@@ -165,6 +165,7 @@ fn test_setsockopt_validator_accepts_level_optname() {
                 compiled_binary: None,
             }),
         }],
+        landlock: None,
     };
     assert!(validate_policy(&policy).is_ok());
 }
