@@ -25,7 +25,11 @@ fn block_with_grants(grants: Vec<Grant>) -> LandlockBlock {
     LandlockBlock {
         comment: None,
         abi: 6,
-        handled_access_fs: vec![LandlockAccess::ReadFile],
+        // handled_access_fs MUST be a superset of every grant's access (Phase-3
+        // invariant) — Landlock rejects a path_beneath rule whose access right is
+        // not in the ruleset's handled set, and build_and_restrict would Err.
+        // The enforcement test grants {ReadFile, ReadDir}, so handle both.
+        handled_access_fs: vec![LandlockAccess::ReadFile, LandlockAccess::ReadDir],
         grants,
     }
 }
@@ -206,6 +210,7 @@ mod linux_enforcement {
             if OpenOptions::new()
                 .create(true)
                 .write(true)
+                .truncate(true)
                 .open(&w)
                 .is_err()
             {
@@ -217,7 +222,12 @@ mod linux_enforcement {
             }
             // Read-only grant: a write must be denied with EACCES.
             let ro_w = format!("{readonly}/should-fail.txt");
-            match OpenOptions::new().create(true).write(true).open(&ro_w) {
+            match OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .open(&ro_w)
+            {
                 Ok(_) => unsafe { libc::_exit(EXIT_RO_GRANT_WRITE_ALLOWED) },
                 Err(e) if is_eacces(&e) => {}
                 Err(_) => { /* other errno also denies the write — acceptable */ }
@@ -230,7 +240,12 @@ mod linux_enforcement {
             }
             // Non-granted path: a write must be denied with EACCES.
             let ng_w = format!("{nongrant}/should-fail.txt");
-            match OpenOptions::new().create(true).write(true).open(&ng_w) {
+            match OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .open(&ng_w)
+            {
                 Ok(_) => unsafe { libc::_exit(EXIT_NONGRANT_WRITE_ALLOWED) },
                 Err(e) if is_eacces(&e) => {}
                 Err(_) => { /* other errno also denies — acceptable */ }
