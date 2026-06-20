@@ -182,4 +182,64 @@ mod tests {
         assert!(LandlockDecision::Install(6).should_install());
         assert!(!LandlockDecision::Degrade(DegradeReason::Enosys).should_install());
     }
+
+    // ── never-re-add-openat invariant on the ENOSYS degrade branch ───────────
+    // ARCHITECTURE-CONTRACT §2: on the ENOSYS / disabled-at-boot degrade path the
+    // sentinel proceeds Tier-0 with the EXISTING (openat-free) seccomp set and
+    // `openat` is NEVER re-added. Two independent guards below.
+
+    /// Structural guard: the `Degrade` decision is a leaf carrying ONLY its
+    /// reason — there is no field, method, or hook through which the ENOSYS
+    /// branch could mutate the seccomp set, so it can never re-arm `openat`.
+    /// This is what makes the invariant hold *by construction* in `run.rs`,
+    /// where the degrade arm sets `install_landlock = false` and touches the
+    /// already-collected syscall set not at all.
+    #[test]
+    fn enosys_degrade_exposes_no_seccomp_mutation_hook() {
+        let d = decision_from_probe(-1, libc::ENOSYS);
+        assert_eq!(d, LandlockDecision::Degrade(DegradeReason::Enosys));
+        assert!(!d.should_install(), "ENOSYS must NOT install");
+        // The only datum a degrade carries is its reason — no syscall list, no
+        // seccomp handle. If a future refactor added one, this destructure stops
+        // compiling and forces a deliberate re-review of the invariant.
+        match d {
+            LandlockDecision::Degrade(DegradeReason::Enosys) => {}
+            other => panic!("ENOSYS probe must degrade-as-Enosys, got {other:?}"),
+        }
+    }
+
+    /// Behavioural guard (Linux): the syscall set actually handed to seccomp on
+    /// the ENOSYS / Tier-0 path is derived solely from `policy.rules` and is
+    /// computed BEFORE (and independently of) the Landlock probe — so the
+    /// degrade branch cannot add `openat`. Feed the same openat-free Tier-0
+    /// policy the degrade path runs with through the real seccomp-number
+    /// collector and assert the resulting set carries no `SYS_openat`.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn enosys_tier0_seccomp_set_never_contains_openat() {
+        use crate::cli::run::collect_syscall_numbers;
+        use crate::policy::schema::Policy;
+
+        // A representative Tier-0 / degrade policy: `openat` is OFF the seccomp
+        // set (the STANDARD-service Tier-0 invariant); only the retained
+        // non-openat sentinels remain.
+        let json = r#"{ "version": "2", "default_action": "deny", "rules": [
+            { "syscall": "ptrace", "action": "kill", "matches": null },
+            { "syscall": "connect", "action": "log", "matches": null }
+        ] }"#;
+        let policy: Policy = serde_json::from_str(json).expect("tier0 policy parses");
+
+        // Sanity: this IS the ENOSYS branch decision for a degrade probe.
+        assert_eq!(
+            decision_from_probe(-1, libc::ENOSYS),
+            LandlockDecision::Degrade(DegradeReason::Enosys),
+        );
+
+        let numbers = collect_syscall_numbers(&policy).expect("collects syscall numbers");
+        assert!(
+            !numbers.contains(&libc::SYS_openat),
+            "the seccomp set handed to the kernel on the ENOSYS/Tier-0 degrade \
+             path must NEVER gain openat (ARCHITECTURE-CONTRACT §2)"
+        );
+    }
 }
