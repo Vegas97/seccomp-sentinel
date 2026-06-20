@@ -198,6 +198,11 @@ mod linux_enforcement {
         let nongrant = nongrant.to_string();
 
         let pid = unsafe { libc::fork() };
+        assert!(
+            pid >= 0,
+            "fork() failed: {}",
+            std::io::Error::last_os_error()
+        );
         if pid == 0 {
             // === CHILD === apply the ruleset, then probe. Use _exit only.
             use sentinel::landlock::build_and_restrict;
@@ -255,7 +260,12 @@ mod linux_enforcement {
 
         // === PARENT (test harness) === wait for the child and decode its code.
         let mut status: libc::c_int = 0;
-        unsafe { libc::waitpid(pid, &mut status, 0) };
+        let waited = unsafe { libc::waitpid(pid, &mut status, 0) };
+        assert!(
+            waited == pid,
+            "waitpid() failed/returned wrong pid: {}",
+            std::io::Error::last_os_error()
+        );
         if libc::WIFEXITED(status) {
             libc::WEXITSTATUS(status)
         } else {
@@ -317,6 +327,11 @@ mod linux_enforcement {
 
         // Prove the builder actually restricts a forked child (not the parent).
         let pid = unsafe { libc::fork() };
+        assert!(
+            pid >= 0,
+            "fork() failed: {}",
+            std::io::Error::last_os_error()
+        );
         if pid == 0 {
             use sentinel::landlock::build_and_restrict;
             if build_and_restrict(&block).is_err() {
@@ -329,7 +344,12 @@ mod linux_enforcement {
             }
         }
         let mut status: libc::c_int = 0;
-        unsafe { libc::waitpid(pid, &mut status, 0) };
+        let waited = unsafe { libc::waitpid(pid, &mut status, 0) };
+        assert!(
+            waited == pid,
+            "waitpid() failed/returned wrong pid: {}",
+            std::io::Error::last_os_error()
+        );
         let code = if libc::WIFEXITED(status) {
             libc::WEXITSTATUS(status)
         } else {
